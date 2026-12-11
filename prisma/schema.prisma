@@ -1,0 +1,10 @@
+// โมเดลข้อมูลจริงจะเพิ่มใน M2 ตาม docs/SPEC.md §5
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}

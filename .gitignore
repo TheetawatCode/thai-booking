@@ -1,0 +1,9 @@
+# OS / editor
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# env (keep .env.example)
+.env*
+!.env.example

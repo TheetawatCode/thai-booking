@@ -1,0 +1,9 @@
+pnpm-lock.yaml
+src/generated/
+coverage/
+playwright-report/
+test-results/
+.next/
+docs/
+CLAUDE.md
+AGENTS.md

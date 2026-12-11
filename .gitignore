@@ -7,3 +7,30 @@
 # env (keep .env.example)
 .env*
 !.env.example
+
+# dependencies
+/node_modules
+
+# build
+/.next/
+/out/
+/build
+*.tsbuildinfo
+next-env.d.ts
+.vercel
+
+# testing
+/coverage
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+
+# prisma
+/src/generated/
+
+# debug
+*.log
+*.pem
+
+/src/generated/prisma

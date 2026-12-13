@@ -77,3 +77,29 @@
   3. STAFF (`{ actor: 'STAFF' }`) ข้ามได้เฉพาะ cutoff ไม่ข้ามสถานะและจำนวนครั้งที่เลื่อน
   4. `complete`/`no_show` ทำได้เมื่อ `now >= startsAt` (ตรงเวลาเริ่มพอดีได้) ผลที่ไม่ผ่านคือ `INVALID_TRANSITION` หรือ `NOT_STARTED_YET`
 - **เหตุผล:** Spec §6.2–6.3 ไม่ได้ระบุขอบและลำดับ เลือกแบบที่อธิบายกับลูกค้าได้ง่าย ("ยกเลิกได้ถึง 12:00")
+
+## 2569-12-13 · โมเดลข้อมูลและการเขียน Booking (M2)
+- **blockedRange:** Prisma ไม่รองรับ `tstzrange` จึงประกาศเป็น `Unsupported("tstzrange")` Prisma client จึงสร้าง Booking ไม่ได้ การเขียนที่แตะ `blockedRange` (สร้าง/เลื่อน/เปลี่ยนสถานะ) อยู่ใน `src/server/booking/repository.ts` เป็น raw SQL ที่กรอง `tenantId` ทุกคำสั่ง
+  - ทางเลือกที่ไม่เลือก: generated column จาก `endsAt` + คอลัมน์ `blockedUntil` เพิ่ม (ต้องเพิ่มฟิลด์นอก Spec §5)
+- **check constraint เพิ่ม:** `booking_range_consistent` (`lower = startsAt`, `upper >= endsAt`, `[)`, `endsAt > startsAt`), version ≥ 1, rescheduleCount ≥ 0
+- **id:** UUID จาก `gen_random_uuid()` ในฐานข้อมูล ให้ raw INSERT ไม่ต้องสร้าง id เอง
+- **Customer:** unique `(tenantId, phone)` เก็บเบอร์เป็นตัวเลขล้วน สร้างนัดใช้ `INSERT … ON CONFLICT` ใน transaction เดียวกับนัด (ลูกค้าเบอร์เดิมได้แถวเดิม ชื่อ/อีเมลอัปเดตตามล่าสุด)
+- **Booking.options:** snapshot `{ slots, items: [{ id, label, kind, extraDurationMin }] }` เลื่อนนัดใช้ resource ตัวเลือก และจำนวนช่วงเดิม ส่วน buffer ใช้ค่าปัจจุบันของบริการ (ตรงกับที่ Time Engine ใช้คำนวณช่วงว่าง)
+- **BookingEvent.type:** `CREATED | RESCHEDULED | STATUS_CHANGED` (ยกเลิกคือ STATUS_CHANGED ที่ `toStatus = CANCELLED`) `at`/`createdAt`/`updatedAt` มาจาก `Clock`
+- **เหตุผล:** ทางที่เรียบง่ายที่สุดที่ไม่เพิ่มฟิลด์นอก Spec และให้ constraint ในฐานข้อมูลเป็นตัวตัดสิน
+
+## 2569-12-13 · ผลลัพธ์และรายละเอียดของ booking services (M2)
+- **รูปแบบผลลัพธ์:** คืน `{ ok: true, … } | { ok: false, code }` แทนการ throw ให้ UI แปลง code เป็นข้อความไทย error ที่ไม่คาดคิด (เช่นฐานข้อมูลล่ม) ยัง throw
+- **code:** `INVALID_INPUT` (Zod, ข้อความไทย), `NOT_FOUND` (ร้าน/บริการ/resource/นัดไม่อยู่ในร้านนี้), `ANY_NOT_ALLOWED`, `SLOT_UNAVAILABLE` (ไม่ใช่ช่วงที่ร้านเปิดให้จอง เช่นนอกเวลา ไม่อยู่บนตาราง เลย lead), `SLOT_TAKEN` (ช่วงเปิดให้จองแต่มีคนจองแล้ว พร้อม `alternatives`), `VERSION_CONFLICT` (พร้อม `currentVersion`), `TOKEN_EXPIRED`, และ reason จาก policy/เครื่องสถานะ
+- **เวลาว่างใกล้เคียง:** ค้นใน "วันที่เปิด" ตั้งแต่ 1 วันก่อนถึง 7 วันหลังวันที่ขอ ด้วย resource/ANY และจำนวนช่วงเดิม เลือก 3 ช่วงที่ห่างจากเวลาที่ขอน้อยที่สุด (เท่ากันเอาที่เร็วกว่า ไม่รวมเวลาที่ขอ) แล้วเรียงตามเวลา (`nearestStarts` ใน `src/domain/time/nearest.ts`)
+- **ANY:** เรียงตามจำนวนนัด PENDING/CONFIRMED ที่เริ่มใน "วันที่เปิด" นั้น → `sortOrder` → ลำดับเดิม (`orderAnyCandidates`) แต่ละตัวลองใน transaction ของตัวเอง
+- **optimistic locking:** เลื่อนนัดต้องส่ง `expectedVersion` ส่วนยกเลิก/เปลี่ยนสถานะส่งหรือไม่ก็ได้ แต่ UPDATE ทุกครั้งมี `WHERE version = <ที่อ่านมา>` จึงไม่มี lost update; ทุกการเปลี่ยนแปลง `version += 1`
+- **การอ้างถึงนัด:** ลูกค้าใช้ `{ tenantSlug, token }` พนักงานใช้ `{ tenantId, bookingId }` โดย `tenantId` ต้องมาจาก Membership (M6) `transitionStatus` รับเฉพาะแบบพนักงาน
+- **manage token:** หมดอายุเมื่อ `now > endsAt + 7 วัน` (ขอบพอดียังใช้ได้) token ที่รูปแบบไม่ใช่ base64url 43 ตัวอักษรตอบ NOT_FOUND โดยไม่ query
+- **Zod:** เพิ่ม dependency `zod` 4.x ตามสแตกใน Spec §4
+
+## 2569-12-13 · deadlock ของ exclusion constraint เมื่อยิงพร้อมกัน (M2)
+- **พบ:** ยิง ANY พร้อมกันหลายคำขอ บางครั้งได้ `40P01 deadlock detected` แทน `23P01` เพราะ insert ที่ชนกันใน gist exclusion constraint ต่างฝ่ายต่างเห็น tuple ที่ยังไม่ commit ของอีกฝ่ายแล้วรอกัน (ไม่มี speculative insertion แบบ unique index) มีเทสต์ที่ทำให้เกิดซ้ำได้ 5/5 ก่อนแก้
+- **ทางเลือก:** retry เมื่อเจอ 40P01 อย่างเดียว (ถูกต้องแต่ช้า แต่ละครั้งรอ `deadlock_timeout` 1 วินาที) / `SERIALIZABLE` / advisory lock ต่อ resource
+- **เลือก:** `pg_advisory_xact_lock(7201, hashtext(resourceId))` ก่อนเขียนนัดใน transaction (คำขอที่แย่ง resource เดียวกันเข้าคิว แล้วตัวที่ตามมาได้ 23P01 ทันที) และเก็บ retry 40P01 สูงสุด 5 ครั้งไว้เป็นตาข่ายสำรอง
+- **ยังเป็นไปตามกฎข้อ 2:** lock ไม่ได้เช็กการชนเอง ตัวตัดสินยังเป็น `booking_no_overlap` (ลอง drop constraint แล้วเทสต์ยิงพร้อมกันล้มทันที 8 ข้อ)

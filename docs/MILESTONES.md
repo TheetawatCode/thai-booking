@@ -39,11 +39,11 @@
 ## M2 · ข้อมูลและการกันจองซ้อน (Opus · 4–6 ชม.)
 **ทำ:** Prisma schema ตาม Spec §5, migration แบบ raw SQL สำหรับ `btree_gist` + `booking_no_overlap`, `createBooking` / `rescheduleBooking` / `transitionStatus` / `cancelBooking` ที่บันทึก `BookingEvent`, การเลือก resource อัตโนมัติเมื่อเลือก ANY, manage token (เก็บ hash) และ optimistic locking ด้วย `version`
 **เกณฑ์ผ่าน**
-- [ ] Integration: ยิง `createBooking` ช่วงเวลาและ resource เดียวกันพร้อมกัน 20 คำขอ แล้วสำเร็จได้ **1 คำขอพอดี** ส่วนอีก 19 ได้ `SLOT_TAKEN` (รัน 10 รอบติดกันต้องผ่านทุกรอบ)
-- [ ] Integration: กรณี ANY ที่มี resource ว่าง 2 ตัว ยิงพร้อมกัน 3 คำขอ แล้วสำเร็จ 2 ถูกปฏิเสธ 1
-- [ ] Integration: เลื่อนนัดไปทับนัดอื่นต้องถูกปฏิเสธ และนัดที่ CANCELLED ต้องไม่บังช่วงเวลา
-- [ ] Integration: ทุกการเปลี่ยนสถานะที่ไม่อยู่ในเครื่องสถานะต้องถูกปฏิเสธ
-- [ ] `SLOT_TAKEN` คืนเวลาว่างใกล้เคียงกลับมา 3 ช่วง
+- [x] Integration: ยิง `createBooking` ช่วงเวลาและ resource เดียวกันพร้อมกัน 20 คำขอ แล้วสำเร็จได้ **1 คำขอพอดี** ส่วนอีก 19 ได้ `SLOT_TAKEN` (รัน 10 รอบติดกันต้องผ่านทุกรอบ)
+- [x] Integration: กรณี ANY ที่มี resource ว่าง 2 ตัว ยิงพร้อมกัน 3 คำขอ แล้วสำเร็จ 2 ถูกปฏิเสธ 1
+- [x] Integration: เลื่อนนัดไปทับนัดอื่นต้องถูกปฏิเสธ และนัดที่ CANCELLED ต้องไม่บังช่วงเวลา
+- [x] Integration: ทุกการเปลี่ยนสถานะที่ไม่อยู่ในเครื่องสถานะต้องถูกปฏิเสธ
+- [x] `SLOT_TAKEN` คืนเวลาว่างใกล้เคียงกลับมา 3 ช่วง
 
 ## M3 · Tenancy, ธีม และ Seed รอบ 1 (Sonnet · 3–4 ชม.)
 **ทำ:** route `/[tenant]`, โหลดร้านด้วย slug, `data-theme`, ไฟล์ `src/themes/*.css` สำหรับ A, B, P, H (token จาก D1), คอมโพเนนต์พื้นฐาน (Button, Card, StatusBadge ที่มีไอคอนพร้อมคำกำกับ, DemoBanner), หน้า `/` สำหรับเลือกร้าน, หน้า `/about` และ seed ภาษาไทยของ 3 ร้านในรอบ 1 พร้อมบัญชี Demo
@@ -117,7 +117,7 @@
 | M0 | เสร็จ | [#1](https://github.com/TheetawatCode/thai-booking/pull/1) | |
 | M1a | เสร็จ | [#2](https://github.com/TheetawatCode/thai-booking/pull/2) | |
 | M1b | เสร็จ | [#3](https://github.com/TheetawatCode/thai-booking/pull/3) | |
-| M2 | ยังไม่เริ่ม | | |
+| M2 | เสร็จ | [#4](https://github.com/TheetawatCode/thai-booking/pull/4) | |
 | M3 | ยังไม่เริ่ม | | |
 | M4 | ยังไม่เริ่ม | | |
 | M5 | ยังไม่เริ่ม | | |

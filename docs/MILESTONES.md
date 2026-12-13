@@ -115,7 +115,7 @@
 | D2 | ยังไม่เริ่ม | | |
 | D3 | ยังไม่เริ่ม | | |
 | M0 | เสร็จ | [#1](https://github.com/TheetawatCode/thai-booking/pull/1) | |
-| M1a | รอ review | PR_URL | |
+| M1a | รอ review | [#2](https://github.com/TheetawatCode/thai-booking/pull/2) | |
 | M1b | ยังไม่เริ่ม | | |
 | M2 | ยังไม่เริ่ม | | |
 | M3 | ยังไม่เริ่ม | | |

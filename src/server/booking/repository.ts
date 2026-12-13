@@ -37,18 +37,33 @@ function toView(row: BookingRow): BookingView {
   };
 }
 
-export async function upsertCustomer(
+export interface ContactInput {
+  name: string;
+  /** ตัวเลขล้วน (ผ่าน Zod แล้ว) */
+  phone: string;
+  email?: string | undefined;
+}
+
+/**
+ * หา Customer จากเบอร์ในร้านนี้ ถ้ายังไม่มีให้สร้างจากข้อมูลที่กรอก
+ * ถ้ามีอยู่แล้วใช้ id เดิมโดย **ไม่แก้** ชื่อหรืออีเมล เพราะฟอร์มจองเป็นสาธารณะ ใครก็ใส่เบอร์คนอื่นได้
+ * (การแก้ข้อมูลลูกค้าเป็นสิทธิ์ของพนักงานเท่านั้น) ข้อมูลติดต่อของนัดเก็บแยกใน Booking.contact*
+ */
+export async function findOrCreateCustomer(
   tx: Tx,
   tenantId: string,
-  customer: { name: string; phone: string; email?: string | undefined },
+  contact: ContactInput,
 ): Promise<string> {
-  const [row] = await tx.$queryRaw<{ id: string }[]>`
+  const inserted = await tx.$queryRaw<{ id: string }[]>`
     INSERT INTO "Customer" ("tenantId", "name", "phone", "email")
-    VALUES (${tenantId}::uuid, ${customer.name}, ${customer.phone}, ${customer.email ?? null})
-    ON CONFLICT ("tenantId", "phone") DO UPDATE
-      SET "name" = EXCLUDED."name", "email" = COALESCE(EXCLUDED."email", "Customer"."email")
+    VALUES (${tenantId}::uuid, ${contact.name}, ${contact.phone}, ${contact.email ?? null})
+    ON CONFLICT ("tenantId", "phone") DO NOTHING
     RETURNING id`;
-  return row.id;
+  if (inserted[0]) return inserted[0].id;
+  // ชนกับแถวที่มีอยู่ (หรือที่อีก transaction เพิ่ง commit) อ่านด้วยคำสั่งใหม่จึงเห็นแถวนั้นเสมอ
+  const [existing] = await tx.$queryRaw<{ id: string }[]>`
+    SELECT id FROM "Customer" WHERE "tenantId" = ${tenantId}::uuid AND "phone" = ${contact.phone}`;
+  return existing.id;
 }
 
 export interface InsertBooking {
@@ -56,6 +71,8 @@ export interface InsertBooking {
   resourceId: string;
   serviceId: string;
   customerId: string;
+  /** ข้อมูลติดต่อของนัดนี้ตามที่ผู้จองกรอก */
+  contact: ContactInput;
   options: unknown;
   startsAt: Date;
   endsAt: Date;
@@ -70,10 +87,12 @@ export interface InsertBooking {
 /** INSERT นัด ถ้าชนนัดอื่น Postgres จะโยน 23P01 */
 export async function insertBooking(tx: Tx, b: InsertBooking): Promise<BookingView> {
   const [row] = await tx.$queryRaw<BookingRow[]>`
-    INSERT INTO "Booking" ("tenantId", "resourceId", "serviceId", "customerId", "options",
+    INSERT INTO "Booking" ("tenantId", "resourceId", "serviceId", "customerId",
+      "contactName", "contactPhone", "contactEmail", "options",
       "startsAt", "endsAt", "blockedRange", "status", "manageTokenHash", "createdVia",
       "createdAt", "updatedAt")
     VALUES (${b.tenantId}::uuid, ${b.resourceId}::uuid, ${b.serviceId}::uuid, ${b.customerId}::uuid,
+      ${b.contact.name}, ${b.contact.phone}, ${b.contact.email ?? null},
       ${JSON.stringify(b.options)}::jsonb, ${b.startsAt}, ${b.endsAt},
       tstzrange(${b.startsAt}::timestamptz, ${b.blockedUntil}::timestamptz, '[)'),
       ${b.status}::"BookingStatus", ${b.manageTokenHash}, ${b.createdVia}::"BookingCreatedVia",

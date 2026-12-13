@@ -211,6 +211,11 @@ model Booking {
   resourceId      String                   @db.Uuid
   serviceId       String                   @db.Uuid
   customerId      String                   @db.Uuid
+  /// ข้อมูลติดต่อของนัดนี้ตามที่ผู้จองกรอก (snapshot) การแจ้งเตือนใช้ชุดนี้เสมอ ไม่ใช้ข้อมูลใน Customer
+  contactName     String
+  /// ตัวเลขล้วน เช่น 0815550001
+  contactPhone    String
+  contactEmail    String?
   /// snapshot ของตัวเลือกที่จอง: { slots, items: [{ id, label, kind, extraDurationMin }] }
   options         Json                     @default("{}")
   startsAt        DateTime                 @db.Timestamptz(3)

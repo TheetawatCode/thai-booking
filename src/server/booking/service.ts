@@ -28,11 +28,11 @@ import {
 } from "./input";
 import { parseBookingPolicy } from "./policy-schema";
 import {
+  findOrCreateCustomer,
   insertBooking,
   lockResource,
   rescheduleRow,
   updateStatusRow,
-  upsertCustomer,
 } from "./repository";
 import { MANAGE_TOKEN_TTL_AFTER_END_MS, generateManageToken, hashManageToken } from "./token";
 import type {
@@ -189,12 +189,13 @@ export async function createBooking(
     try {
       const booking = await runTx(prisma, async (tx) => {
         await lockResource(tx, resourceId);
-        const customerId = await upsertCustomer(tx, ctx.tenantId, input.customer);
+        const customerId = await findOrCreateCustomer(tx, ctx.tenantId, input.customer);
         const created = await insertBooking(tx, {
           tenantId: ctx.tenantId,
           resourceId,
           serviceId: ctx.service.id,
           customerId,
+          contact: input.customer,
           options: snapshot,
           startsAt,
           endsAt: check.end,

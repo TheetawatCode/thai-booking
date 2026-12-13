@@ -34,10 +34,10 @@ function insertRaw(opts: {
   seq += 1;
   const blockedEnd = opts.blockedEnd ?? opts.end;
   return prisma.$executeRaw`
-    INSERT INTO "Booking" ("tenantId", "resourceId", "serviceId", "customerId", "startsAt", "endsAt",
+    INSERT INTO "Booking" ("tenantId", "resourceId", "serviceId", "customerId", "contactName", "contactPhone", "startsAt", "endsAt",
       "blockedRange", "status", "manageTokenHash", "createdVia")
     VALUES (${salon.tenantId}::uuid, ${opts.resourceId ?? salon.resourceIds[0]}::uuid,
-      ${salon.serviceId}::uuid, ${customerId}::uuid, ${opts.start}, ${opts.end},
+      ${salon.serviceId}::uuid, ${customerId}::uuid, 'คุณทดสอบ', '0815550000', ${opts.start}, ${opts.end},
       tstzrange(${opts.start}::timestamptz, ${blockedEnd}::timestamptz, '[)'),
       ${opts.status ?? "CONFIRMED"}::"BookingStatus", ${`hash-${seq}`}, 'CUSTOMER')`;
 }

@@ -32,9 +32,9 @@
 **ต้องมีก่อน:** M1a
 **ทำ:** `getAvailableSlots` (FIXED, ตัวเลือกที่เปลี่ยนระยะเวลา, MULTI_SLOT, ANY), `canCancel`/`canReschedule` และเครื่องสถานะ
 **เกณฑ์ผ่าน**
-- [ ] เทสต์ครอบกรณีขอบ Spec §6.4 ที่เหลือ: นัดสุดท้ายของวันพอดีเวลาปิด, buffer ที่เลยเวลาปิด, `now` อยู่กลางวัน (จุดที่ผ่านไปแล้วหายไป), ขอบพอดีของ `minLeadMin`
-- [ ] coverage ของ `src/domain/**` ได้บรรทัด ≥ 95% และ branch ≥ 90% โดย CI ต้องบังคับเกณฑ์นี้
-- [ ] มี property-based test (fast-check) ว่า slot ที่คืนมาไม่ชนกับนัดเดิมและอยู่ในเวลาทำการเสมอ
+- [x] เทสต์ครอบกรณีขอบ Spec §6.4 ที่เหลือ: นัดสุดท้ายของวันพอดีเวลาปิด, buffer ที่เลยเวลาปิด, `now` อยู่กลางวัน (จุดที่ผ่านไปแล้วหายไป), ขอบพอดีของ `minLeadMin`
+- [x] coverage ของ `src/domain/**` ได้บรรทัด ≥ 95% และ branch ≥ 90% โดย CI ต้องบังคับเกณฑ์นี้
+- [x] มี property-based test (fast-check) ว่า slot ที่คืนมาไม่ชนกับนัดเดิมและอยู่ในเวลาทำการเสมอ
 
 ## M2 · ข้อมูลและการกันจองซ้อน (Opus · 4–6 ชม.)
 **ทำ:** Prisma schema ตาม Spec §5, migration แบบ raw SQL สำหรับ `btree_gist` + `booking_no_overlap`, `createBooking` / `rescheduleBooking` / `transitionStatus` / `cancelBooking` ที่บันทึก `BookingEvent`, การเลือก resource อัตโนมัติเมื่อเลือก ANY, manage token (เก็บ hash) และ optimistic locking ด้วย `version`
@@ -116,7 +116,7 @@
 | D3 | ยังไม่เริ่ม | | |
 | M0 | เสร็จ | [#1](https://github.com/TheetawatCode/thai-booking/pull/1) | |
 | M1a | เสร็จ | [#2](https://github.com/TheetawatCode/thai-booking/pull/2) | |
-| M1b | ยังไม่เริ่ม | | |
+| M1b | เสร็จ | [#3](https://github.com/TheetawatCode/thai-booking/pull/3) | |
 | M2 | ยังไม่เริ่ม | | |
 | M3 | ยังไม่เริ่ม | | |
 | M4 | ยังไม่เริ่ม | | |

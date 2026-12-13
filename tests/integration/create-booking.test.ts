@@ -115,7 +115,10 @@ describe("createBooking: สร้างนัด", () => {
     const a = await createBooking(deps, input({ customer: c }));
     const b = await createBooking(
       deps,
-      input({ customer: { ...c, phone: "081-555-" + c.phone.slice(6) }, startsAt: at(MON, "16:00").toISOString() }),
+      input({
+        customer: { ...c, phone: "081-555-" + c.phone.slice(6) },
+        startsAt: at(MON, "16:00").toISOString(),
+      }),
     );
     if (!a.ok || !b.ok) throw new Error("จองไม่สำเร็จ");
     expect(a.booking.customerId).toBe(b.booking.customerId);
@@ -188,7 +191,8 @@ describe("createBooking: SLOT_TAKEN", () => {
     for (const alt of second.alternatives) {
       const retry = await createBooking(deps, input({ startsAt: alt.startsAt.toISOString() }));
       expect(retry.ok, `ช่วง ${alt.startsAt.toISOString()} ต้องจองได้จริง`).toBe(true);
-      if (retry.ok) await prisma.$executeRaw`DELETE FROM "Booking" WHERE id = ${retry.booking.id}::uuid`;
+      if (retry.ok)
+        await prisma.$executeRaw`DELETE FROM "Booking" WHERE id = ${retry.booking.id}::uuid`;
     }
   });
 
@@ -244,13 +248,40 @@ describe("createBooking: ยิงพร้อมกัน", () => {
       const startsAt = at(addDays(MON, round), "13:00").toISOString();
 
       const results = await Promise.all(
-        Array.from({ length: 3 }, () => createBooking(deps, input({ resourceId: "ANY", startsAt }))),
+        Array.from({ length: 3 }, () =>
+          createBooking(deps, input({ resourceId: "ANY", startsAt })),
+        ),
       );
 
       const ok = results.flatMap((r) => (r.ok ? [r.booking.resourceId] : []));
       const taken = results.filter((r) => !r.ok && r.code === "SLOT_TAKEN");
       expect(ok.toSorted(), `รอบที่ ${round + 1}`).toEqual([...salon.resourceIds].toSorted());
       expect(taken, `รอบที่ ${round + 1}`).toHaveLength(1);
+    }
+  });
+
+  // บั๊กที่เจอ: insert ที่ชนกันพร้อมกันใน gist exclusion constraint อาจได้ deadlock (40P01)
+  // แทน 23P01 เพราะต่างฝ่ายต่างรอ transaction ของอีกฝ่าย ต้องไม่หลุดออกมาเป็น error
+  it("ANY ยิงพร้อมกัน 20 คำขอแย่ง resource 2 ตัว ไม่มี deadlock หลุดออกมา สำเร็จ 2 ที่เหลือ SLOT_TAKEN (25 รอบติด)", async () => {
+    for (let round = 0; round < 25; round++) {
+      const startsAt = at(addDays(MON, round), "15:00").toISOString();
+      const settled = await Promise.allSettled(
+        Array.from({ length: 20 }, () =>
+          createBooking(deps, input({ resourceId: "ANY", startsAt })),
+        ),
+      );
+      const errors = settled.flatMap((s) => (s.status === "rejected" ? [String(s.reason)] : []));
+      expect(errors, `รอบที่ ${round + 1}`).toEqual([]);
+
+      const results = settled.flatMap((s) => (s.status === "fulfilled" ? [s.value] : []));
+      expect(
+        results.filter((r) => r.ok),
+        `รอบที่ ${round + 1}`,
+      ).toHaveLength(2);
+      expect(
+        results.filter((r) => !r.ok && r.code === "SLOT_TAKEN"),
+        `รอบที่ ${round + 1}`,
+      ).toHaveLength(18);
     }
   });
 });

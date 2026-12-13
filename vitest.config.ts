@@ -3,6 +3,14 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   resolve: { tsconfigPaths: true },
   test: {
+    // coverage gate ของ src/domain/** (CLAUDE.md: บรรทัด ≥ 95%, branch ≥ 90%) ใช้กับ pnpm test:unit
+    coverage: {
+      provider: "v8",
+      include: ["src/domain/**/*.ts"],
+      exclude: ["src/domain/**/*.test.ts", "src/domain/**/index.ts"],
+      reporter: ["text", "text-summary"],
+      thresholds: { lines: 95, branches: 90 },
+    },
     projects: [
       {
         extends: true,

@@ -68,7 +68,11 @@ describe("exclusion constraint booking_no_overlap", () => {
   });
 
   it("buffer หลังนัดก็บังช่วงเวลาด้วย", async () => {
-    await insertRaw({ start: at(MON, "13:00"), end: at(MON, "14:00"), blockedEnd: at(MON, "14:15") });
+    await insertRaw({
+      start: at(MON, "13:00"),
+      end: at(MON, "14:00"),
+      blockedEnd: at(MON, "14:15"),
+    });
     await expectRejected(insertRaw({ start: at(MON, "14:00"), end: at(MON, "15:00") }));
   });
 
@@ -80,7 +84,11 @@ describe("exclusion constraint booking_no_overlap", () => {
   it("resource คนละตัวจองเวลาเดียวกันได้", async () => {
     await insertRaw({ start: at(MON, "13:00"), end: at(MON, "14:00") });
     await expect(
-      insertRaw({ resourceId: salon.resourceIds[1], start: at(MON, "13:00"), end: at(MON, "14:00") }),
+      insertRaw({
+        resourceId: salon.resourceIds[1],
+        start: at(MON, "13:00"),
+        end: at(MON, "14:00"),
+      }),
     ).resolves.toBe(1);
   });
 

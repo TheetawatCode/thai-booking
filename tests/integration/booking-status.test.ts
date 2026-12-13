@@ -45,7 +45,7 @@ async function book(hm = "13:00") {
   });
   if (!result.ok) throw new Error(result.code);
   const token: BookingRef = { by: "token", tenantSlug: salon.slug, token: result.manageToken };
-  const staff: BookingRef = { by: "staff", tenantId: salon.tenantId, bookingId: result.booking.id };
+  const staff = { by: "staff", tenantId: salon.tenantId, bookingId: result.booking.id } as const;
   return { ...result.booking, token, staff };
 }
 
@@ -134,7 +134,11 @@ describe("cancelBooking", () => {
     const event = await prisma.bookingEvent.findFirstOrThrow({
       where: { bookingId: b.id, type: "STATUS_CHANGED" },
     });
-    expect(event).toMatchObject({ fromStatus: "CONFIRMED", toStatus: "CANCELLED", actor: "CUSTOMER" });
+    expect(event).toMatchObject({
+      fromStatus: "CONFIRMED",
+      toStatus: "CANCELLED",
+      actor: "CUSTOMER",
+    });
 
     const again = await book();
     expect(again.status).toBe("CONFIRMED");

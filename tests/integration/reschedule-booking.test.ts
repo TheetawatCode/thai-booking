@@ -211,7 +211,11 @@ describe("manage token", () => {
   it("token ผิดหรือใช้กับ slug ร้านอื่นหาไม่เจอ", async () => {
     const b = await book("13:00");
     const other = await createSalon(prisma, "other-salon");
-    const wrongToken = await cancelBooking(deps, { ...b.ref, by: "token", token: "x".repeat(43) }, {});
+    const wrongToken = await cancelBooking(
+      deps,
+      { ...b.ref, by: "token", token: "x".repeat(43) },
+      {},
+    );
     expect(wrongToken).toMatchObject({ ok: false, code: "NOT_FOUND" });
     const wrongTenant = await cancelBooking(deps, { ...b.ref, tenantSlug: other.slug }, {});
     expect(wrongTenant).toMatchObject({ ok: false, code: "NOT_FOUND" });

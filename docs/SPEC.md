@@ -110,7 +110,8 @@ Membership    staffUserId, tenantId, role(OWNER|STAFF)
   rescheduleCutoffMin: 180,
   maxReschedules: 2,
   autoConfirm: true,              // false = เข้าสถานะ PENDING รอร้านยืนยัน
-  allowAnyResource: true          // ให้ลูกค้าเลือก "ไม่ระบุ" ได้
+  allowAnyResource: true,         // ให้ลูกค้าเลือก "ไม่ระบุ" ได้
+  bufferMayExceedClose: true      // buffer หลังนัดสุดท้ายเลยเวลาปิดได้ (false = ต้องจบภายในเวลาปิด)
 }
 ```
 

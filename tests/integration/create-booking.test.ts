@@ -125,6 +125,87 @@ describe("createBooking: สร้างนัด", () => {
     expect(await prisma.customer.count()).toBe(1);
   });
 
+  it("เก็บข้อมูลติดต่อที่กรอกตอนจองไว้ในนัด (snapshot) โดยเบอร์เป็นตัวเลขล้วน", async () => {
+    const result = await createBooking(
+      deps,
+      input({ customer: { name: "คุณสมมติ", phone: "081-555-0042", email: "s@example.com" } }),
+    );
+    if (!result.ok) throw new Error(result.code);
+    const row = await prisma.booking.findUniqueOrThrow({ where: { id: result.booking.id } });
+    expect(row).toMatchObject({
+      contactName: "คุณสมมติ",
+      contactPhone: "0815550042",
+      contactEmail: "s@example.com",
+    });
+  });
+
+  // ช่องโหว่: ฟอร์มจองเป็นสาธารณะ ถ้าการจองเขียนทับ Customer เดิมได้ ใครก็ใส่เบอร์คนอื่น
+  // พร้อมอีเมลตัวเองแล้วรับการแจ้งเตือนและลิงก์จัดการนัดของเจ้าของเบอร์ได้
+  it("จองด้วยเบอร์ของลูกค้าเดิมแต่ใส่ชื่อและอีเมลใหม่ ไม่แก้ Customer เดิม และนัดเดิมยังมีข้อมูลติดต่อของเจ้าของ", async () => {
+    const phone = "0815550099";
+    const owner = { name: "คุณเจ้าของเบอร์", phone, email: "owner@example.com" };
+    const ownerBooking = await createBooking(deps, input({ customer: owner }));
+    if (!ownerBooking.ok) throw new Error(ownerBooking.code);
+
+    const other = await createBooking(
+      deps,
+      input({
+        customer: { name: "คนอื่น", phone: "081-555-0099", email: "someone-else@example.com" },
+        startsAt: at(MON, "16:00").toISOString(),
+      }),
+    );
+    if (!other.ok) throw new Error(other.code);
+
+    const customers = await prisma.customer.findMany();
+    expect(customers).toHaveLength(1);
+    expect(customers[0]).toMatchObject({ name: owner.name, phone, email: owner.email });
+
+    const ownerRow = await prisma.booking.findUniqueOrThrow({
+      where: { id: ownerBooking.booking.id },
+    });
+    expect(ownerRow).toMatchObject({
+      contactName: owner.name,
+      contactPhone: phone,
+      contactEmail: owner.email,
+    });
+
+    // นัดใหม่ผูกกับ Customer เดิม แต่ข้อมูลติดต่อของนัดคือสิ่งที่ผู้จองคนนั้นกรอกเอง
+    const otherRow = await prisma.booking.findUniqueOrThrow({ where: { id: other.booking.id } });
+    expect(otherRow.customerId).toBe(ownerRow.customerId);
+    expect(otherRow).toMatchObject({
+      contactName: "คนอื่น",
+      contactEmail: "someone-else@example.com",
+    });
+  });
+
+  it("ลูกค้าเดิมที่ไม่มีอีเมล จองใหม่พร้อมอีเมลก็ไม่เติมอีเมลลง Customer", async () => {
+    const phone = "0815550098";
+    await createBooking(deps, input({ customer: { name: "คุณไม่มีอีเมล", phone } }));
+    await createBooking(
+      deps,
+      input({
+        customer: { name: "คุณไม่มีอีเมล", phone, email: "new@example.com" },
+        startsAt: at(MON, "16:00").toISOString(),
+      }),
+    );
+    const c = await prisma.customer.findFirstOrThrow({ where: { phone } });
+    expect(c.email).toBeNull();
+  });
+
+  it("ยิงจองพร้อมกันด้วยเบอร์ใหม่เบอร์เดียวกัน ได้ Customer แถวเดียวและทุกคำขอจองสำเร็จ", async () => {
+    const phone = "0815550097";
+    const results = await Promise.all(
+      ["10:00", "13:00", "16:00"].map((hm) =>
+        createBooking(
+          deps,
+          input({ customer: { name: "คุณพร้อมกัน", phone }, startsAt: at(MON, hm).toISOString() }),
+        ),
+      ),
+    );
+    expect(results.every((r) => r.ok)).toBe(true);
+    expect(await prisma.customer.count({ where: { phone } })).toBe(1);
+  });
+
   it("เวลาที่ไม่อยู่ในช่วงว่างตาม Time Engine ได้ SLOT_UNAVAILABLE", async () => {
     // 19:30 + 60 นาที เลยเวลาปิด 20:00
     const late = await createBooking(deps, input({ startsAt: at(MON, "19:30").toISOString() }));

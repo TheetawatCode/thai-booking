@@ -83,7 +83,7 @@
   - ทางเลือกที่ไม่เลือก: generated column จาก `endsAt` + คอลัมน์ `blockedUntil` เพิ่ม (ต้องเพิ่มฟิลด์นอก Spec §5)
 - **check constraint เพิ่ม:** `booking_range_consistent` (`lower = startsAt`, `upper >= endsAt`, `[)`, `endsAt > startsAt`), version ≥ 1, rescheduleCount ≥ 0
 - **id:** UUID จาก `gen_random_uuid()` ในฐานข้อมูล ให้ raw INSERT ไม่ต้องสร้าง id เอง
-- **Customer:** unique `(tenantId, phone)` เก็บเบอร์เป็นตัวเลขล้วน สร้างนัดใช้ `INSERT … ON CONFLICT` ใน transaction เดียวกับนัด (ลูกค้าเบอร์เดิมได้แถวเดิม ชื่อ/อีเมลอัปเดตตามล่าสุด)
+- **Customer:** unique `(tenantId, phone)` เก็บเบอร์เป็นตัวเลขล้วน สร้างนัดใช้ `INSERT … ON CONFLICT DO NOTHING` ใน transaction เดียวกับนัด (ลูกค้าเบอร์เดิมได้แถวเดิม **โดยไม่แก้ข้อมูล** ดูหัวข้อ "ข้อมูลติดต่อของนัด" ด้านล่าง)
 - **Booking.options:** snapshot `{ slots, items: [{ id, label, kind, extraDurationMin }] }` เลื่อนนัดใช้ resource ตัวเลือก และจำนวนช่วงเดิม ส่วน buffer ใช้ค่าปัจจุบันของบริการ (ตรงกับที่ Time Engine ใช้คำนวณช่วงว่าง)
 - **BookingEvent.type:** `CREATED | RESCHEDULED | STATUS_CHANGED` (ยกเลิกคือ STATUS_CHANGED ที่ `toStatus = CANCELLED`) `at`/`createdAt`/`updatedAt` มาจาก `Clock`
 - **เหตุผล:** ทางที่เรียบง่ายที่สุดที่ไม่เพิ่มฟิลด์นอก Spec และให้ constraint ในฐานข้อมูลเป็นตัวตัดสิน
@@ -103,3 +103,13 @@
 - **ทางเลือก:** retry เมื่อเจอ 40P01 อย่างเดียว (ถูกต้องแต่ช้า แต่ละครั้งรอ `deadlock_timeout` 1 วินาที) / `SERIALIZABLE` / advisory lock ต่อ resource
 - **เลือก:** `pg_advisory_xact_lock(7201, hashtext(resourceId))` ก่อนเขียนนัดใน transaction (คำขอที่แย่ง resource เดียวกันเข้าคิว แล้วตัวที่ตามมาได้ 23P01 ทันที) และเก็บ retry 40P01 สูงสุด 5 ครั้งไว้เป็นตาข่ายสำรอง
 - **ยังเป็นไปตามกฎข้อ 2:** lock ไม่ได้เช็กการชนเอง ตัวตัดสินยังเป็น `booking_no_overlap` (ลอง drop constraint แล้วเทสต์ยิงพร้อมกันล้มทันที 8 ข้อ)
+
+## 2569-12-13 · ข้อมูลติดต่อของนัด และการจองห้ามแก้ Customer (M2)
+- **ปัญหา (พบตอนตรวจ PR #4):** ฟอร์มจองเป็นแบบสาธารณะ แต่เดิม `ON CONFLICT (tenantId, phone) DO UPDATE` เขียนทับชื่อและอีเมลของ Customer เดิม ใครก็ใส่เบอร์คนอื่นพร้อมอีเมลตัวเองได้ แล้วตั้งแต่ M4 จะได้รับอีเมลและลิงก์จัดการนัดของเจ้าของเบอร์ไป
+- **ทางเลือก:** ยืนยันเบอร์ด้วย OTP (มีค่าใช้จ่าย/นอกขอบเขต v1) / ไม่ผูก Customer เลย / ผูก Customer ตามเบอร์แต่ห้ามแก้ และเก็บข้อมูลติดต่อแยกต่อนัด
+- **เลือก:**
+  1. Booking มี `contactName`, `contactPhone`, `contactEmail?` เป็น snapshot ของสิ่งที่ผู้จองกรอกตอนจองนัดนั้น **การแจ้งเตือนใช้ค่าชุดนี้เสมอ** ไม่อ่านจาก Customer
+  2. การจองฝั่งลูกค้า (และ `createBooking` ทุกทางใน M2) ใช้ `findOrCreateCustomer`: insert ถ้ายังไม่มี ถ้ามีแล้วใช้ id เดิมโดยไม่ update (รวมถึงไม่เติมอีเมลที่ว่างอยู่) การแก้ข้อมูลลูกค้าเป็นสิทธิ์ของ staff เท่านั้น (M6)
+  3. ถ้าอีก transaction เพิ่ง insert เบอร์เดียวกัน `DO NOTHING` จะไม่คืนแถว จึงอ่านด้วยคำสั่ง SELECT ใหม่ (snapshot ใหม่ใน READ COMMITTED) ซึ่งเห็นแถวที่ commit แล้วเสมอ
+- **ผลที่ตามมา:** ผู้ที่ใส่เบอร์คนอื่นได้รับแจ้งเตือนเฉพาะนัดที่ตัวเองจองด้วยอีเมลของตัวเอง ส่วนนัดและข้อมูลของเจ้าของเบอร์ไม่เปลี่ยน; Customer.name/email คือข้อมูลจากการจองครั้งแรก (หรือที่ staff แก้) ใช้เป็นข้อมูลอ้างอิงหลังบ้านเท่านั้น
+- **migration:** `booking_contact_snapshot` เพิ่มคอลัมน์ NOT NULL โดยไม่มีค่าเริ่มต้น ใช้ได้เพราะตาราง Booking ยังไม่เคยมีข้อมูลจริง (ยังไม่เคย deploy)

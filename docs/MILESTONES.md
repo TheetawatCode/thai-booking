@@ -119,7 +119,7 @@
 | M1a | เสร็จ | [#2](https://github.com/TheetawatCode/thai-booking/pull/2) | |
 | M1b | เสร็จ | [#3](https://github.com/TheetawatCode/thai-booking/pull/3) | |
 | M2 | เสร็จ | [#4](https://github.com/TheetawatCode/thai-booking/pull/4) | |
-| M4 | รอตรวจ (PR เปิดแล้ว) | [#5](https://github.com/TheetawatCode/thai-booking/pull/5) | ทำก่อน M3 |
+| M4 | เสร็จ | [#5](https://github.com/TheetawatCode/thai-booking/pull/5) | ทำก่อน M3 |
 | M3 | ยังไม่เริ่ม | | รอ D1 |
 | M5 | ยังไม่เริ่ม | | |
 | M6 | ยังไม่เริ่ม | | |

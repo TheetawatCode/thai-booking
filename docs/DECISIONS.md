@@ -183,3 +183,8 @@
   - ปริมาณ: 20 งาน/รอบ × 4 รอบ/ชม. = 80 งาน/ชม. เกินพอสำหรับ Demo (ถ้าค้างมากก็ทยอยส่งรอบถัดไป)
   - มีเทสต์ใน `dispatch-rules.test.ts` ว่า `DISPATCH_BATCH_LIMIT × SEND_TIMEOUT_MS ≤ 240 วินาที` และน้อยกว่า lease
 - **ทดสอบว่าเทสต์จับได้จริง:** เอาเงื่อนไขหยิบงาน lease หมดออก → ล้ม 2 ข้อ, เอา guard `attempts` ออก → ล้ม 1 ข้อ, เปลี่ยน `<` เป็น `<=` → ข้อขอบพอดีล้ม แล้วคืนโค้ดเดิม
+
+## 2569-12-15 · คำเตือน "Ecmascript file had an error" ตอน build (M4)
+- **สาเหตุ:** Next คอมไพล์ `src/instrumentation.ts` ทั้งสำหรับ Node.js และ Edge runtime เงื่อนไขเดิมเขียนเป็น early return ด้วย `process.env["NEXT_RUNTIME"]` ซึ่ง bundler ตัดโค้ดทิ้งไม่ได้ bundle ของ Edge จึงยังมี `process.exit` และ Turbopack เตือนว่า "A Node.js API is used (process.exit) which is not supported in the Edge Runtime" (บรรทัด "Ecmascript file had an error" คือหัวสรุปของคำเตือนนี้ build ยังสำเร็จ exit 0 และตอนรันจริงไม่เคยเรียกฝั่ง Edge)
+- **แก้:** ใช้แบบที่ Next แนะนำ `if (process.env.NEXT_RUNTIME === "nodejs") await import("./instrumentation-node")` โค้ดตรวจ env และ `process.exit` อยู่ใน `src/instrumentation-node.ts` ที่โหลดเฉพาะ Node.js
+- **ตรวจแล้ว (production build: `next build` แล้ว `next start`):** build ไม่มีคำเตือน, JS ใน `.next/server/edge` ไม่มี `process.exit` หรือโค้ดตรวจ env, secret ว่าง → exit 1, secret 31 ไบต์ → exit 1 (ทั้งสองกรณีพิมพ์ชื่อตัวแปรและวิธีแก้ ไม่พิมพ์ค่า), secret ถูกต้อง → หน้าแรก HTTP 200

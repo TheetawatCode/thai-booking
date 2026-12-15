@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import { instantAt } from "../time";
 import {
+  DISPATCH_BATCH_LIMIT,
+  LEASE_MIN,
   MAX_ATTEMPTS,
+  SEND_TIMEOUT_MS,
+  canReclaimExpiredLease,
+  leaseUntil,
   decideDispatch,
   isReminder,
   nextAfterFailure,
@@ -96,5 +101,24 @@ describe("nextAfterFailure: retry แบบ backoff สูงสุด 3 คร�
 
   it("error ที่ลองใหม่ไม่มีประโยชน์ (เช่น 400) เป็น FAILED ทันที", () => {
     expect(nextAfterFailure({ attempts: 1, retryable: false, now })).toEqual({ status: "FAILED" });
+  });
+});
+
+describe("lease ของงานที่กำลังส่ง", () => {
+  it("lease ยาว 5 นาทีนับจากตอนหยิบ", () => {
+    expect(LEASE_MIN).toBe(5);
+    expect(leaseUntil(instantAt("2027-01-13", "13:00"))).toEqual(instantAt("2027-01-13", "13:05"));
+  });
+
+  it("งานที่ lease หมดแล้วหยิบส่งใหม่ได้ ถ้ายังลองไม่ครบ 4 ครั้ง", () => {
+    expect(canReclaimExpiredLease(1)).toBe(true);
+    expect(canReclaimExpiredLease(3)).toBe(true);
+    expect(canReclaimExpiredLease(4)).toBe(false);
+  });
+
+  it("งานทั้งรอบส่งทันในกรณีแย่สุด ก่อน lease หมดและก่อน function ของ Vercel Hobby ถูกตัด (300 วินาที)", () => {
+    const worstCaseMs = DISPATCH_BATCH_LIMIT * SEND_TIMEOUT_MS;
+    expect(worstCaseMs).toBeLessThanOrEqual(240_000);
+    expect(worstCaseMs).toBeLessThan(LEASE_MIN * 60_000);
   });
 });

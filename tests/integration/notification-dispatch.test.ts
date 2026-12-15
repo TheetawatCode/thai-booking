@@ -5,6 +5,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import { createPrismaClient } from "@/server/db";
 import { cancelBooking, createBooking, type BookingDeps } from "@/server/booking";
+import { DISPATCH_BATCH_LIMIT } from "@/domain/notification";
 import {
   createMockSender,
   dispatchDueJobs,
@@ -105,10 +106,13 @@ describe("dispatchDueJobs: ส่งเฉพาะงานที่ถึง�
     expect(senders.EMAIL.sent.map((m) => m.template)).toEqual(["BOOKED", "REMINDER_24H"]);
   });
 
-  it("หยิบครั้งละไม่เกิน 50 งาน", async () => {
-    await bookMany(55);
+  it(`หยิบครั้งละไม่เกิน ${DISPATCH_BATCH_LIMIT} งาน`, async () => {
+    await bookMany(DISPATCH_BATCH_LIMIT + 5);
     const senders = recordingSenders();
-    expect(await dispatchDueJobs(deps(senders))).toMatchObject({ claimed: 50, sent: 50 });
+    expect(await dispatchDueJobs(deps(senders))).toMatchObject({
+      claimed: DISPATCH_BATCH_LIMIT,
+      sent: DISPATCH_BATCH_LIMIT,
+    });
     expect(await dispatchDueJobs(deps(senders))).toMatchObject({ claimed: 5, sent: 5 });
   });
 });
@@ -126,19 +130,20 @@ describe("แต่ละงานถูกส่งครั้งเดีย�
   });
 
   it("เรียก dispatch พร้อมกัน 2 ตัว แต่ละงานถูกส่งครั้งเดียว (10 รอบ)", async () => {
-    const ids = await bookMany(60);
+    const total = DISPATCH_BATCH_LIMIT * 2;
+    const ids = await bookMany(total);
     const jobIds = (
       await prisma.notificationJob.findMany({
         where: { bookingId: { in: ids }, template: "BOOKED" },
         select: { id: true },
       })
     ).map((j) => j.id);
-    expect(jobIds).toHaveLength(60);
+    expect(jobIds).toHaveLength(total);
 
     for (let round = 1; round <= 10; round++) {
       await prisma.notificationJob.updateMany({
         where: { id: { in: jobIds } },
-        data: { status: "PENDING", attempts: 0, sentAt: null },
+        data: { status: "PENDING", attempts: 0, sentAt: null, lockedUntil: null },
       });
       // ตัวส่งหน่วงเล็กน้อยให้สอง dispatcher ทำงานซ้อนกันจริง
       const senders = recordingSenders({ delayMs: 2 });
@@ -148,15 +153,15 @@ describe("แต่ละงานถูกส่งครั้งเดีย�
       ]);
 
       const sentIds = senders.all().map((m) => m.jobId);
-      expect(sentIds, `รอบ ${round}`).toHaveLength(60);
-      expect(new Set(sentIds).size, `รอบ ${round}`).toBe(60);
-      expect(a.sent + b.sent, `รอบ ${round}`).toBe(60);
+      expect(sentIds, `รอบ ${round}`).toHaveLength(total);
+      expect(new Set(sentIds).size, `รอบ ${round}`).toBe(total);
+      expect(a.sent + b.sent, `รอบ ${round}`).toBe(total);
       const statuses = await prisma.notificationJob.groupBy({
         by: ["status"],
         where: { id: { in: jobIds } },
         _count: true,
       });
-      expect(statuses, `รอบ ${round}`).toEqual([{ status: "SENT", _count: 60 }]);
+      expect(statuses, `รอบ ${round}`).toEqual([{ status: "SENT", _count: total }]);
     }
   });
 
@@ -356,5 +361,134 @@ describe("กล่องข้อความจำลอง (mock)", () => {
     expect(m?.text).toContain(`/${salon.slug}/manage/[ซ่อนไว้]`);
 
     expect(await listMockMessages(prisma, other.tenantId)).toHaveLength(1);
+  });
+});
+
+describe("lease: งานที่ค้าง SENDING", () => {
+  /** ทำให้งานยืนยันการจองค้างเป็น SENDING เหมือน dispatcher ตัวก่อนตายกลางทาง */
+  async function stuckJob(lockedUntil: Date, attempts = 1) {
+    const { booking } = await book();
+    const job = await prisma.notificationJob.findFirstOrThrow({
+      where: { bookingId: booking.id, template: "BOOKED" },
+    });
+    await prisma.notificationJob.update({
+      where: { id: job.id },
+      data: { status: "SENDING", lockedUntil, attempts },
+    });
+    return job.id;
+  }
+  const minutes = (n: number) => new Date(clock.now().getTime() + n * 60_000);
+
+  it("ตอนหยิบตั้ง status = SENDING และ lockedUntil = now + 5 นาที", async () => {
+    const { booking } = await book();
+    const seen: unknown[] = [];
+    const senders = recordingSenders({
+      result: () => ({ ok: true }),
+    });
+    const spy = {
+      ...senders,
+      EMAIL: {
+        sent: senders.EMAIL.sent,
+        async send(msg: Parameters<typeof senders.EMAIL.send>[0], ctx: { now: Date }) {
+          seen.push(
+            await prisma.notificationJob.findUniqueOrThrow({
+              where: { id: msg.jobId },
+              select: { status: true, lockedUntil: true, attempts: true },
+            }),
+          );
+          return senders.EMAIL.send(msg, ctx);
+        },
+      },
+    };
+    await dispatchDueJobs(deps(spy));
+    expect(seen).toEqual([{ status: "SENDING", lockedUntil: minutes(5), attempts: 1 }]);
+    const done = await prisma.notificationJob.findFirstOrThrow({
+      where: { bookingId: booking.id, template: "BOOKED" },
+    });
+    expect(done).toMatchObject({ status: "SENT", lockedUntil: null });
+  });
+
+  it("lease หมดแล้ว (lockedUntil < now) ถูกหยิบส่งใหม่ 1 ครั้ง และ attempts += 1", async () => {
+    const id = await stuckJob(minutes(-1));
+    const senders = recordingSenders();
+    expect(await dispatchDueJobs(deps(senders))).toMatchObject({ claimed: 1, sent: 1 });
+    expect(await dispatchDueJobs(deps(senders))).toMatchObject({ claimed: 0, sent: 0 });
+
+    expect(senders.all().map((m) => m.jobId)).toEqual([id]);
+    expect(await prisma.notificationJob.findUniqueOrThrow({ where: { id } })).toMatchObject({
+      status: "SENT",
+      attempts: 2,
+      lockedUntil: null,
+    });
+  });
+
+  it("lease ยังไม่หมด (รวมขอบพอดี lockedUntil = now) ไม่ถูกแตะเลย", async () => {
+    const future = await stuckJob(minutes(3));
+    const boundary = await stuckJob(clock.now());
+    const before = await prisma.notificationJob.findMany({
+      where: { id: { in: [future, boundary] } },
+      orderBy: { id: "asc" },
+    });
+
+    const senders = recordingSenders();
+    await dispatchDueJobs(deps(senders));
+    expect(senders.all().map((m) => m.jobId)).not.toContain(future);
+    expect(senders.all().map((m) => m.jobId)).not.toContain(boundary);
+    const after = await prisma.notificationJob.findMany({
+      where: { id: { in: [future, boundary] } },
+      orderBy: { id: "asc" },
+    });
+    expect(after).toEqual(before);
+  });
+
+  it("lease หมดแต่ลองครบ 4 ครั้งแล้ว เป็น FAILED โดยไม่ส่งซ้ำ", async () => {
+    const id = await stuckJob(minutes(-1), 4);
+    const senders = recordingSenders();
+    expect(await dispatchDueJobs(deps(senders))).toMatchObject({ claimed: 0, failed: 1 });
+    expect(senders.all()).toHaveLength(0);
+    expect(await prisma.notificationJob.findUniqueOrThrow({ where: { id } })).toMatchObject({
+      status: "FAILED",
+      attempts: 4,
+      lastError: "LEASE_EXPIRED",
+      lockedUntil: null,
+    });
+  });
+
+  it("ส่งใหม่หลัง lease หมดแล้วล้มอีก ใช้ backoff และขีดจำกัดเดิม", async () => {
+    const id = await stuckJob(minutes(-1), 3);
+    const senders = recordingSenders({
+      result: () => ({ ok: false, retryable: true, error: "resend:HTTP_503" }),
+    });
+    await dispatchDueJobs(deps(senders));
+    expect(await prisma.notificationJob.findUniqueOrThrow({ where: { id } })).toMatchObject({
+      status: "FAILED",
+      attempts: 4,
+    });
+  });
+
+  it("dispatcher ที่ lease หมดไปแล้วและมีตัวอื่นหยิบงานไปแทน บันทึกผลทับไม่ได้", async () => {
+    const { booking } = await book();
+    const senders = recordingSenders({ result: () => ({ ok: true }) });
+    const slow = {
+      ...senders,
+      EMAIL: {
+        sent: senders.EMAIL.sent,
+        async send(msg: Parameters<typeof senders.EMAIL.send>[0], ctx: { now: Date }) {
+          // ระหว่างที่ตัวนี้ส่งอยู่ lease หมดและ dispatcher ตัวอื่นหยิบงานนี้ไปแล้ว
+          await prisma.notificationJob.update({
+            where: { id: msg.jobId },
+            data: { attempts: { increment: 1 }, lockedUntil: minutes(20) },
+          });
+          return senders.EMAIL.send(msg, ctx);
+        },
+      },
+    };
+    const result = await dispatchDueJobs(deps(slow));
+    expect(result).toMatchObject({ claimed: 1, sent: 0 });
+    expect(
+      await prisma.notificationJob.findFirstOrThrow({
+        where: { bookingId: booking.id, template: "BOOKED" },
+      }),
+    ).toMatchObject({ status: "SENDING", attempts: 2, lockedUntil: minutes(20) });
   });
 });

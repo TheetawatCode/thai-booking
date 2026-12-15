@@ -199,7 +199,7 @@ describe("createSenders", () => {
 });
 
 describe("createResendSender", () => {
-  it("POST ไปที่ Resend พร้อม Bearer และ Idempotency-Key จาก idempotencyKey ของงาน", async () => {
+  it("POST ไปที่ Resend พร้อม Bearer และ Idempotency-Key = id ของงาน", async () => {
     const fetchFn = fakeFetch(200, { id: "email_123" });
     const sender = createResendSender({
       apiKey: "re_test",
@@ -213,7 +213,8 @@ describe("createResendSender", () => {
     expect(init?.method).toBe("POST");
     const headers = new Headers(init?.headers);
     expect(headers.get("authorization")).toBe("Bearer re_test");
-    expect(headers.get("idempotency-key")).toBe(email.idempotencyKey);
+    // ใช้ id ของงาน ส่งใหม่หลัง lease หมดจึงได้ key เดิม Resend ไม่ส่งซ้ำภายใน 24 ชม.
+    expect(headers.get("idempotency-key")).toBe(email.jobId);
     expect(JSON.parse(String(init?.body))).toEqual({
       from: "Demo <demo@example.com>",
       to: ["allowed@example.com"],

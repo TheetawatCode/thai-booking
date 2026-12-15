@@ -2,6 +2,8 @@
  * Booking services (Spec §7, §8): ทุกการเปลี่ยนนัดบันทึก BookingEvent ใน transaction เดียวกัน
  * ด่านกันจองซ้อนสุดท้ายคือ exclusion constraint booking_no_overlap ส่วนการเช็กในโค้ดเป็นแค่ด่านแรก
  */
+import { randomUUID } from "node:crypto";
+
 import {
   canCancel,
   canReschedule,
@@ -10,6 +12,7 @@ import {
   type BookingAction,
   type BookingStatus,
 } from "@/domain/booking";
+import { planNotifications, type NotificationEvent } from "@/domain/notification";
 import type { SlotOption } from "@/domain/time";
 import type { Prisma } from "@/generated/prisma/client";
 
@@ -34,7 +37,13 @@ import {
   rescheduleRow,
   updateStatusRow,
 } from "./repository";
-import { MANAGE_TOKEN_TTL_AFTER_END_MS, generateManageToken, hashManageToken } from "./token";
+import { applyNotificationPlan } from "../notification/enqueue";
+import {
+  MANAGE_TOKEN_TTL_AFTER_END_MS,
+  deriveManageToken,
+  hashManageToken,
+  verifyManageToken,
+} from "./token";
 import type {
   BookingDeps,
   BookingRef,
@@ -185,12 +194,14 @@ export async function createBooking(
   const blockedUntil = new Date(check.end.getTime() + ctx.service.bufferAfterMin * MIN);
 
   for (const resourceId of candidates) {
-    const manageToken = generateManageToken();
+    const bookingId = randomUUID();
+    const manageToken = deriveManageToken(bookingId);
     try {
       const booking = await runTx(prisma, async (tx) => {
         await lockResource(tx, resourceId);
         const customerId = await findOrCreateCustomer(tx, ctx.tenantId, input.customer);
         const created = await insertBooking(tx, {
+          id: bookingId,
           tenantId: ctx.tenantId,
           resourceId,
           serviceId: ctx.service.id,
@@ -210,6 +221,12 @@ export async function createBooking(
           toStatus: status,
           actor,
           at: now,
+        });
+        await enqueueNotifications(tx, "CREATED", {
+          ...created,
+          contactEmail: input.customer.email ?? null,
+          contactLineUserId: null,
+          now,
         });
         return created;
       });
@@ -245,7 +262,8 @@ async function findBooking(deps: BookingDeps, ref: BookingRef) {
       where: { manageTokenHash: hashManageToken(ref.token), tenant: { slug: ref.tenantSlug } },
       include: { tenant: true },
     });
-    if (!booking) return NOT_FOUND;
+    // hash ตรงแล้วยังตรวจซ้ำว่า token เป็นของนัดนี้ตาม secret ปัจจุบัน (constant-time)
+    if (!booking || !verifyManageToken(ref.token, booking.id)) return NOT_FOUND;
     if (clock.now().getTime() > booking.endsAt.getTime() + MANAGE_TOKEN_TTL_AFTER_END_MS) {
       return { ok: false, code: "TOKEN_EXPIRED" } as const;
     }
@@ -267,6 +285,44 @@ async function versionConflict(deps: BookingDeps, bookingId: string) {
   });
   return { ok: false, code: "VERSION_CONFLICT", currentVersion: current.version } as const;
 }
+
+/** สร้าง/ยกเลิกงานแจ้งเตือนใน transaction เดียวกับการเปลี่ยนนัด (Spec §9.2, CLAUDE.md กฎข้อ 4) */
+async function enqueueNotifications(
+  tx: Prisma.TransactionClient,
+  event: NotificationEvent,
+  b: {
+    id: string;
+    tenantId: string;
+    startsAt: Date;
+    status: BookingStatus;
+    contactEmail: string | null;
+    contactLineUserId: string | null;
+    now: Date;
+  },
+) {
+  const plan = planNotifications({
+    event,
+    bookingId: b.id,
+    startsAt: b.startsAt,
+    status: b.status,
+    hasEmail: !!b.contactEmail,
+    lineLinked: !!b.contactLineUserId,
+    now: b.now,
+  });
+  await applyNotificationPlan(tx, {
+    tenantId: b.tenantId,
+    bookingId: b.id,
+    plan,
+    cancelReason: `BOOKING_${event}`,
+  });
+}
+
+const ACTION_EVENT: Record<BookingAction, NotificationEvent> = {
+  confirm: "CONFIRMED",
+  cancel: "CANCELLED",
+  complete: "COMPLETED",
+  no_show: "NO_SHOW",
+};
 
 async function recordEvent(
   tx: Prisma.TransactionClient,
@@ -346,6 +402,12 @@ export async function rescheduleBooking(
           toStartsAt: newStartsAt.toISOString(),
         },
       });
+      await enqueueNotifications(tx, "RESCHEDULED", {
+        ...row,
+        contactEmail: booking.contactEmail,
+        contactLineUserId: booking.contactLineUserId,
+        now,
+      });
       return row;
     });
     if (!updated) return versionConflict(deps, booking.id);
@@ -362,7 +424,15 @@ export async function rescheduleBooking(
 
 async function applyTransition(
   deps: BookingDeps,
-  booking: { id: string; tenantId: string; status: BookingStatus; startsAt: Date; version: number },
+  booking: {
+    id: string;
+    tenantId: string;
+    status: BookingStatus;
+    startsAt: Date;
+    version: number;
+    contactEmail: string | null;
+    contactLineUserId: string | null;
+  },
   action: BookingAction,
   actor: Actor,
   meta?: Prisma.InputJsonValue,
@@ -387,6 +457,12 @@ async function applyTransition(
       actor,
       at: now,
       ...(meta === undefined ? {} : { meta }),
+    });
+    await enqueueNotifications(tx, ACTION_EVENT[action], {
+      ...row,
+      contactEmail: booking.contactEmail,
+      contactLineUserId: booking.contactLineUserId,
+      now,
     });
     return row;
   });

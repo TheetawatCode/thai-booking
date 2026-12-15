@@ -18,6 +18,10 @@ env:
   DATABASE_URL_TEST: postgresql://thai_booking:thai_booking@localhost:5432/thai_booking_test
   EMAIL_MODE: mock
   LINE_MODE: mock
+  # ค่าทดสอบเท่านั้น ไม่ใช่ secret จริง (production ตั้งใน Vercel/GitHub secrets)
+  MANAGE_TOKEN_SECRET: ci-only-manage-token-secret-not-for-production
+  CRON_SECRET: ci-only-cron-secret-not-for-production-use
+  APP_BASE_URL: http://localhost:3100
 
 jobs:
   lint:

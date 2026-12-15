@@ -1,7 +1,7 @@
 export { cancelBooking, createBooking, rescheduleBooking, transitionStatus } from "./service";
 export { EXCLUSION_VIOLATION, isExclusionViolation } from "./errors";
 export { bookingPolicySchema, parseBookingPolicy, type BookingPolicyInput } from "./policy-schema";
-export { generateManageToken, hashManageToken } from "./token";
+export { deriveManageToken, hashManageToken, verifyManageToken } from "./token";
 export type {
   CancelBookingInput,
   CreateBookingInput,

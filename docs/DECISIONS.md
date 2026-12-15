@@ -113,3 +113,78 @@
   3. ถ้าอีก transaction เพิ่ง insert เบอร์เดียวกัน `DO NOTHING` จะไม่คืนแถว จึงอ่านด้วยคำสั่ง SELECT ใหม่ (snapshot ใหม่ใน READ COMMITTED) ซึ่งเห็นแถวที่ commit แล้วเสมอ
 - **ผลที่ตามมา:** ผู้ที่ใส่เบอร์คนอื่นได้รับแจ้งเตือนเฉพาะนัดที่ตัวเองจองด้วยอีเมลของตัวเอง ส่วนนัดและข้อมูลของเจ้าของเบอร์ไม่เปลี่ยน; Customer.name/email คือข้อมูลจากการจองครั้งแรก (หรือที่ staff แก้) ใช้เป็นข้อมูลอ้างอิงหลังบ้านเท่านั้น
 - **migration:** `booking_contact_snapshot` เพิ่มคอลัมน์ NOT NULL โดยไม่มีค่าเริ่มต้น ใช้ได้เพราะตาราง Booking ยังไม่เคยมีข้อมูลจริง (ยังไม่เคย deploy)
+
+## 2569-12-15 · ทำ M4 ก่อน M3
+- **เรื่อง:** M3 (ธีมและคอมโพเนนต์) ต้องใช้ token จาก Design System (D1) ซึ่งยังไม่เสร็จ
+- **ทางเลือก:** รอ D1 / ทำ M3 ด้วย token ชั่วคราวแล้วแก้ทีหลัง / สลับไปทำ M4 ก่อน
+- **เลือก:** สลับลำดับเป็น M2 → M4 → M3 (แก้ใน `docs/MILESTONES.md`)
+- **เหตุผล:** M4 ต้องการแค่ M2 (นัดและ transaction) ไม่ต้องใช้ UI หรือธีม จึงทำได้ทันทีโดยไม่สร้างงานที่ต้องรื้อทีหลัง ส่วนหน้ากล่องข้อความจำลองที่เป็น UI ย้ายไป M6 (M4 มีแค่ `listMockMessages`)
+
+## 2569-12-15 · manage token แบบ HMAC (M4)
+- **ปัญหา:** ข้อความเตือนส่งหลังจองหลายชั่วโมง แต่ฐานข้อมูลเก็บแค่ sha256 ของ token (Spec §8) dispatcher จึงสร้างลิงก์จัดการนัดไม่ได้
+- **ทางเลือก:** token = HMAC จาก secret + bookingId / เก็บ token แบบเข้ารหัสในงาน (เพิ่มคอลัมน์ และ token กู้คืนได้จากฐานข้อมูล + กุญแจ) / สร้าง token ใหม่ทุกข้อความ (ลิงก์ในข้อความก่อนหน้าใช้ไม่ได้)
+- **เลือก:** `token = base64url(HMAC-SHA256(MANAGE_TOKEN_SECRET, "manage-token:v1:" + bookingId))` (43 ตัวอักษร/32 ไบต์ รูปแบบเดิม) `bookingId` สร้างฝั่งแอปด้วย `randomUUID()` ก่อน INSERT ฐานข้อมูลยังเก็บเฉพาะ sha256 ตอนรับ token หาจาก hash แล้วเทียบกับ token ที่คำนวณใหม่ด้วย `timingSafeEqual`
+- **เงื่อนไข (ตามที่เจ้าของโปรเจกต์กำหนด):** `MANAGE_TOKEN_SECRET` ยาว ≥ 32 ไบต์ (นับไบต์ UTF-8) ตรวจด้วย Zod ใน `src/server/env.ts` ซึ่ง `src/instrumentation.ts` เรียกตอนเริ่มเซิร์ฟเวอร์ ไม่มีหรือสั้นเกินจะ `process.exit(1)` (ทดสอบแล้วว่า `next start` จบด้วย exit code 1) `.env.example` ปล่อยค่าว่างไว้ให้สร้างเอง และ CI ใช้ค่าทดสอบ
+- **ผลที่ตามมา:** secret รั่ว = สร้าง token ของทุกนัดได้ (เท่ากับกุญแจของทางเลือกเข้ารหัส) และเปลี่ยน secret = ลิงก์เดิมทั้งหมดใช้ไม่ได้ จึงต้องเก็บ secret ใน Vercel/GitHub secrets เท่านั้น แก้ Spec §8 ให้ตรงแล้ว
+- **เพิ่มเติม:** `CRON_SECRET` ใช้กติกา ≥ 32 ไบต์เดียวกัน และ dispatch endpoint เทียบ Bearer ด้วย `timingSafeEqual` (เทียบ sha256 ของทั้งสองค่าเพื่อให้ยาวเท่ากัน)
+
+## 2569-12-15 · ผู้รับ LINE ของนัด (M4)
+- **ปัญหา:** Booking ไม่มีช่องเก็บ LINE userId และการแจ้งเตือนห้ามอ่านจาก Customer (หัวข้อ "ข้อมูลติดต่อของนัด" ของ M2)
+- **ทางเลือก:** เพิ่ม `Booking.contactLineUserId` / ไม่สร้างงาน LINE จนกว่าจะมีการผูก LINE (M5/M8)
+- **เลือก:** เพิ่ม `Booking.contactLineUserId String?` (migration `notifications`) ค่าเป็น null จนกว่าลูกค้าจะผูก LINE หลังจอง (M5 แบบจำลอง, M8 แบบจริง)
+  - ข้อความทันที (จองสำเร็จ/ยืนยัน/เลื่อน/ยกเลิก) ทาง LINE สร้างเฉพาะเมื่อผูกแล้ว ณ ตอนนั้น
+  - งานเตือนทาง LINE สร้างเสมอ เพราะลูกค้าอาจผูก LINE หลังจอง ถ้าตอนส่งยังไม่ผูก งานเป็น `CANCELLED` (`lastError = NO_RECIPIENT`)
+  - อีเมลสร้างเฉพาะนัดที่มี `contactEmail` (Spec §10 ไม่กรอกอีเมลก็ไม่ได้อีเมล)
+
+## 2569-12-15 · รายละเอียดของการแจ้งเตือนที่ Spec ไม่ได้กำหนด (M4)
+- **เทมเพลต:** `BOOKED` (CONFIRMED ทันที), `REQUESTED` (PENDING), `CONFIRMED` (ร้านยืนยัน), `REMINDER_24H`, `REMINDER_2H`, `RESCHEDULED`, `CANCELLED` (ใช้ข้อความเดียวไม่ว่าใครยกเลิก) LINE ใช้ข้อความตัวอักษรล้วน ยังไม่ใช้ Flex ทุกข้อความมีบรรทัด "ข้อความนี้มาจากเว็บไซต์สาธิต" เนื้อหาสร้างตอนส่งจากข้อมูลนัดล่าสุด
+- **การเตือน:** ตั้งเฉพาะนัดที่ CONFIRMED (นัด PENDING ได้การเตือนเมื่อร้านยืนยัน) และข้ามการเตือนที่ `sendAt <= now` ตอนวางแผน (จองล่วงหน้าไม่ถึง 24 ชม. จึงไม่ได้เตือน 24 ชม. ที่เลยเวลาไปแล้ว)
+- **การยกเลิกงาน:** เลื่อนนัด/complete/no_show ยกเลิกเฉพาะงานเตือนที่ PENDING ส่วนยกเลิกนัดยกเลิกทุกงานที่ PENDING (รวมข้อความ "จองสำเร็จ" ที่ยังไม่ได้ส่ง) แล้วสร้างข้อความแจ้งยกเลิก `lastError` ของงานที่ถูกยกเลิกคือ `BOOKING_<เหตุการณ์>`
+- **idempotencyKey ซ้ำ:** ใช้ `ON CONFLICT ("idempotencyKey") DO UPDATE ... WHERE status = 'CANCELLED'` เลื่อนไปแล้วเลื่อนกลับเวลาเดิม งานเดิมจึงกลับมา PENDING (ไม่ชน unique) ส่วนงานที่ส่งไปแล้วไม่ถูกส่งซ้ำ
+- **retry:** ส่งครั้งแรก + retry 3 ครั้ง (รวม 4) รอ 5, 15, 45 นาที (ตัว cron 15 นาทีจึงหยิบจริงตามรอบถัดไป) HTTP 429/5xx/เครือข่ายล่ม/exception ลองใหม่ได้ 4xx อื่นเป็น `FAILED` ทันที `lastError` เก็บแค่รหัส เช่น `resend:HTTP_503` ไม่เก็บเนื้อหาจากผู้ให้บริการ
+- **การหยิบงาน:** CTE `SELECT … FOR UPDATE SKIP LOCKED` + `UPDATE … SET status = 'SENDING', attempts + 1` ในคำสั่งเดียว แล้วส่งนอก transaction ~~งานที่ค้าง SENDING ไม่ถูกส่งซ้ำ (at-most-once)~~ **เปลี่ยนเป็น lease + retry แล้ว ดูหัวข้อ "lease ของงานที่กำลังส่ง" ด้านล่าง**
+- **ทดสอบว่า lock ทำงานจริง:** ลบ `FOR UPDATE SKIP LOCKED` ชั่วคราวแล้วเทสต์ dispatcher พร้อมกันล้ม 2 ข้อ แล้วใส่กลับ
+- **สถานะนัดตอนส่ง:** งานเตือนของนัดที่ไม่ใช่ CONFIRMED หรือเริ่มไปแล้ว (`startsAt <= now`) เป็น `CANCELLED` ข้อความประเภทอื่นส่งตามปกติ
+- **กล่องข้อความจำลอง:** ตาราง `MockMessage` (Spec §9.4 "บันทึกลงตาราง") ผู้รับเก็บแบบซ่อนบางส่วน (`s***@example.com`, `U…1234`) และ manage token ในเนื้อหาถูกแทนด้วย `[ซ่อนไว้]` ฐานข้อมูลจึงยังไม่มี token จริงเลย `listMockMessages(prisma, tenantId)` กรองด้วย tenantId ที่ต้องมาจาก Membership (M6)
+- **live mode:** `withAllowlist` ห่อ adapter จริงเสมอ allowlist ว่าง = ไม่ส่งให้ใคร อีเมลรองรับทั้งที่อยู่เต็มและทั้งโดเมน (`@example.com`) ผู้รับนอก allowlist เป็น `CANCELLED` (`NOT_IN_ALLOWLIST`) โดยไม่เรียกเครือข่าย ไม่ใช้ SDK ของ Resend/LINE (เรียก REST ด้วย `fetch` ไม่เพิ่ม dependency)
+- **notify.yml:** `schedule */15` + `workflow_dispatch`, `permissions: {}`, ใช้ secret `DISPATCH_URL` และ `CRON_SECRET` ถ้ายังไม่ตั้งจะข้ามด้วย notice (secret จริงตั้งใน M7)
+
+## 2569-12-15 · ตรวจโควตา Resend และ LINE ซ้ำ (M4)
+ตรวจจากแหล่งทางการเมื่อ 15 ธ.ค. 2569
+- **Resend** (resend.com/pricing, resend.com/docs/knowledge-base/account-quotas-and-limits)
+  - Free: 3,000 อีเมล/เดือน และ **100 อีเมล/วัน** (รีเซ็ตเที่ยงคืน UTC นับทุกผู้รับ To/CC/BCC) โดเมนที่ยืนยันได้ 3 โดเมน เก็บข้อมูล 30 วัน เกินโควตาได้ HTTP 429 (`daily_quota_exceeded`) และ Resend ไม่ queue ให้
+  - แพลนถัดไป Pro $20/เดือน 50,000 อีเมล ไม่มีโควตารายวัน
+  - rate limit 10 คำขอ/วินาที/ทีม (เกินได้ 429)
+  - ถ้ายังไม่ยืนยันโดเมน (ใช้ `onboarding@resend.dev`) ส่งได้เฉพาะอีเมลของบัญชี Resend เอง (ได้ 403) ดังนั้นโหมด live ของ Demo จึงจำกัดผู้รับด้วย allowlist อยู่แล้ว
+  - `Idempotency-Key` ยาวไม่เกิน 256 ตัวอักษร เก็บ 24 ชม. (ใช้ id ของงาน ซึ่งเป็น UUID 36 ตัวอักษร)
+- **LINE Messaging API** (developers.line.biz/en/docs/messaging-api/pricing, lineforbusiness.com/th/service/line-oa-features/broadcast-message)
+  - push, multicast, broadcast และ narrowcast นับโควตา ส่วน reply ไม่นับ นับตามจำนวนผู้รับ ไม่ใช่จำนวน message object ต่อคำขอ เกินโควตาได้ error และไม่ส่ง
+  - แพลนไทย (ยังไม่รวม VAT 7%): ฟรี 300 ข้อความ/เดือน (ตารางไม่มีตัวเลือกซื้อเพิ่ม), เบสิก 1,280 บาท 15,000 ข้อความ (ส่วนเกิน 0.1 บาท), โปร 1,780 บาท 35,000 ข้อความ (ส่วนเกิน 0.06 บาท) ตรงกับที่จดไว้ 11 ธ.ค. 2569 ส่วนที่เพิ่มคือราคาส่วนเกินของแพลนเสียเงิน
+  - หน้า `lineforbusiness.com/th/pricing` ตอบ 404 แล้ว ใช้หน้า broadcast-message ที่หน้า pricing ของ LINE Developers ลิงก์ไปแทน
+  - `X-Line-Retry-Key` ต้องเป็น UUID ใช้ได้ 24 ชม. ส่งซ้ำได้ 409
+  - LINE Notify ปิดบริการ 31 มี.ค. 2568 (notify-bot.line.me/closing-announce)
+- **สรุป:** โหมด mock ไม่มีค่าใช้จ่าย โหมด live ของ Demo จำกัดด้วย allowlist จึงไม่เกิน 100 อีเมล/วัน และ 300 ข้อความ LINE/เดือน ไม่ต้องจ่ายเงิน
+
+## 2569-12-15 · lease ของงานที่กำลังส่ง แทน at-most-once (M4, ก่อน merge PR #5)
+- **ปัญหา:** แบบเดิมถ้า dispatcher ตายระหว่างส่ง (เช่น function ถูกตัด) งานค้าง SENDING ตลอดไป ลูกค้าไม่ได้ข้อความเลย
+- **ทางเลือก:** at-most-once (เดิม) / lease + retry (at-least-once ฝั่งเรา แล้วให้ผู้ให้บริการกันซ้ำ) / ถือ row lock ระหว่างส่ง (transaction ค้างระหว่างรอเครือข่าย)
+- **เลือก:** lease + retry ตามที่เจ้าของโปรเจกต์กำหนด
+  1. ตอนหยิบตั้ง `status = SENDING`, `lockedUntil = now + 5 นาที`, `attempts += 1` (คอลัมน์ใหม่ `NotificationJob.lockedUntil` + check constraint `notification_job_lease_only_when_sending`: มี lockedUntil ก็ต่อเมื่อเป็น SENDING)
+  2. รอบถัดไปหยิบงาน `SENDING` ที่ `lockedUntil < now` (ขอบพอดีเท่ากับ now ยังไม่หยิบ) กลับมาส่งใหม่ นับเป็นอีกครั้งใน `attempts` และใช้ขีดจำกัดเดิม (ครั้งแรก + retry 3 = 4 ครั้ง) ถ้า lease หมดตอนที่ลองครบ 4 ครั้งแล้วเป็น `FAILED` (`lastError = LEASE_EXPIRED`) โดยไม่ส่ง
+  3. บันทึกผลเฉพาะเมื่อ lease ยังเป็นของเรา (`WHERE status = 'SENDING' AND attempts = <ค่าตอนหยิบ>`) dispatcher ที่ช้าจน lease หมดและมีตัวอื่นหยิบไปแล้วจึงเขียนทับไม่ได้ และไม่นับในสรุปผล
+- **กันส่งซ้ำที่ผู้ให้บริการ (ตรวจจากเอกสารทางการ 15 ธ.ค. 2569):**
+  - LINE: `X-Line-Retry-Key` = `NotificationJob.id` (ต้องเป็น UUID, ใช้ได้ 24 ชม., key ซ้ำได้ 409 "The retry key is already accepted" ซึ่งเราถือว่าสำเร็จ) ที่มา: developers.line.biz/en/docs/messaging-api/retrying-api-request
+  - Resend: **มี** idempotency key จึงใช้ `Idempotency-Key` = `NotificationJob.id` (ยาว 1–256 ตัวอักษร, เก็บ 24 ชม.) ที่มา: resend.com/docs/dashboard/emails/idempotency-keys
+  - ทั้งสองเก็บ key 24 ชม. นานกว่ารอบ retry ทั้งหมด (5 + 15 + 45 นาที + lease) จึงครอบคลุมทุกการส่งใหม่ของงานเดียวกัน
+  - **ข้อจำกัดที่เหลือ:** Resend ตอบ 409 `invalid_idempotent_request` ถ้า key เดิมแต่ payload ต่าง เนื้อหาเราสร้างตอนส่งจากข้อมูลนัดล่าสุด ถ้านัดถูกแก้ระหว่างครั้งแรกกับครั้งที่ส่งใหม่ จะได้ 409 ซึ่งเราจัดเป็น FAILED (ไม่ส่งซ้ำ แต่ลูกค้าอาจไม่ได้ข้อความถ้าครั้งแรกไปไม่ถึง) และถ้าคำขอแรกไม่ถึง Resend เลย การส่งใหม่ก็เป็นการส่งครั้งแรกตามปกติ โหมด mock ไม่มี key กันซ้ำ แต่เป็นการเขียนลงฐานข้อมูลของเราเอง
+- **จำนวนงานต่อรอบ (ตรวจ vercel.com/docs/functions/configuring-functions/duration และ /limitations 15 ธ.ค. 2569):** Vercel Hobby ตั้ง duration ได้ค่าเริ่มต้น = ค่าสูงสุด = **300 วินาที** (Fluid compute เปิดเป็นค่าเริ่มต้น) เกินแล้วถูกตัดและได้ 504 `FUNCTION_INVOCATION_TIMEOUT`
+  - timeout ต่อการเรียกผู้ให้บริการ `SEND_TIMEOUT_MS = 10 วินาที` และ `DISPATCH_BATCH_LIMIT = 20` (เดิม 50) กรณีแย่สุด 20 × 10 = **200 วินาที** เหลือ 100 วินาทีสำหรับ cold start และ query ปกติ ~0.3 วินาที/งาน ≈ 6 วินาที/รอบ
+  - route ตั้ง `export const maxDuration = 300` ให้ชัด และ lease (5 นาที = 300 วินาที) ไม่สั้นกว่า maxDuration งานจึงไม่ถูกหยิบซ้ำขณะที่ function ตัวเดิมยังทำงานอยู่
+  - ปริมาณ: 20 งาน/รอบ × 4 รอบ/ชม. = 80 งาน/ชม. เกินพอสำหรับ Demo (ถ้าค้างมากก็ทยอยส่งรอบถัดไป)
+  - มีเทสต์ใน `dispatch-rules.test.ts` ว่า `DISPATCH_BATCH_LIMIT × SEND_TIMEOUT_MS ≤ 240 วินาที` และน้อยกว่า lease
+- **ทดสอบว่าเทสต์จับได้จริง:** เอาเงื่อนไขหยิบงาน lease หมดออก → ล้ม 2 ข้อ, เอา guard `attempts` ออก → ล้ม 1 ข้อ, เปลี่ยน `<` เป็น `<=` → ข้อขอบพอดีล้ม แล้วคืนโค้ดเดิม
+
+## 2569-12-15 · คำเตือน "Ecmascript file had an error" ตอน build (M4)
+- **สาเหตุ:** Next คอมไพล์ `src/instrumentation.ts` ทั้งสำหรับ Node.js และ Edge runtime เงื่อนไขเดิมเขียนเป็น early return ด้วย `process.env["NEXT_RUNTIME"]` ซึ่ง bundler ตัดโค้ดทิ้งไม่ได้ bundle ของ Edge จึงยังมี `process.exit` และ Turbopack เตือนว่า "A Node.js API is used (process.exit) which is not supported in the Edge Runtime" (บรรทัด "Ecmascript file had an error" คือหัวสรุปของคำเตือนนี้ build ยังสำเร็จ exit 0 และตอนรันจริงไม่เคยเรียกฝั่ง Edge)
+- **แก้:** ใช้แบบที่ Next แนะนำ `if (process.env.NEXT_RUNTIME === "nodejs") await import("./instrumentation-node")` โค้ดตรวจ env และ `process.exit` อยู่ใน `src/instrumentation-node.ts` ที่โหลดเฉพาะ Node.js
+- **ตรวจแล้ว (production build: `next build` แล้ว `next start`):** build ไม่มีคำเตือน, JS ใน `.next/server/edge` ไม่มี `process.exit` หรือโค้ดตรวจ env, secret ว่าง → exit 1, secret 31 ไบต์ → exit 1 (ทั้งสองกรณีพิมพ์ชื่อตัวแปรและวิธีแก้ ไม่พิมพ์ค่า), secret ถูกต้อง → หน้าแรก HTTP 200

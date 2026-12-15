@@ -93,6 +93,7 @@ model Tenant {
   bookings         Booking[]
   notificationJobs NotificationJob[]
   memberships      Membership[]
+  mockMessages     MockMessage[]
 }
 
 model Resource {
@@ -206,30 +207,32 @@ model Customer {
 }
 
 model Booking {
-  id              String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId        String                   @db.Uuid
-  resourceId      String                   @db.Uuid
-  serviceId       String                   @db.Uuid
-  customerId      String                   @db.Uuid
+  id                String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId          String                   @db.Uuid
+  resourceId        String                   @db.Uuid
+  serviceId         String                   @db.Uuid
+  customerId        String                   @db.Uuid
   /// ข้อมูลติดต่อของนัดนี้ตามที่ผู้จองกรอก (snapshot) การแจ้งเตือนใช้ชุดนี้เสมอ ไม่ใช้ข้อมูลใน Customer
-  contactName     String
+  contactName       String
   /// ตัวเลขล้วน เช่น 0815550001
-  contactPhone    String
-  contactEmail    String?
+  contactPhone      String
+  contactEmail      String?
+  /// LINE userId ที่ผูกกับนัดนี้ (ผูกหลังจองใน M5/M8) null = ยังไม่ผูก งาน LINE จะถูกยกเลิกตอนส่ง
+  contactLineUserId String?
   /// snapshot ของตัวเลือกที่จอง: { slots, items: [{ id, label, kind, extraDurationMin }] }
-  options         Json                     @default("{}")
-  startsAt        DateTime                 @db.Timestamptz(3)
-  endsAt          DateTime                 @db.Timestamptz(3)
+  options           Json                     @default("{}")
+  startsAt          DateTime                 @db.Timestamptz(3)
+  endsAt            DateTime                 @db.Timestamptz(3)
   /// [startsAt, endsAt + buffer)
-  blockedRange    Unsupported("tstzrange")
-  status          BookingStatus
+  blockedRange      Unsupported("tstzrange")
+  status            BookingStatus
   /// sha256 (hex) ของ manage token เท่านั้น ห้ามเก็บ token จริง
-  manageTokenHash String                   @unique
-  rescheduleCount Int                      @default(0)
-  createdVia      BookingCreatedVia
-  version         Int                      @default(1)
-  createdAt       DateTime                 @default(now()) @db.Timestamptz(3)
-  updatedAt       DateTime                 @default(now()) @db.Timestamptz(3)
+  manageTokenHash   String                   @unique
+  rescheduleCount   Int                      @default(0)
+  createdVia        BookingCreatedVia
+  version           Int                      @default(1)
+  createdAt         DateTime                 @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime                 @default(now()) @db.Timestamptz(3)
 
   tenant           Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   resource         Resource          @relation(fields: [resourceId], references: [id])
@@ -237,6 +240,7 @@ model Booking {
   customer         Customer          @relation(fields: [customerId], references: [id])
   events           BookingEvent[]
   notificationJobs NotificationJob[]
+  mockMessages     MockMessage[]
 
   @@index([tenantId, startsAt])
   @@index([resourceId, startsAt])
@@ -269,11 +273,40 @@ model NotificationJob {
   lastError      String?
   idempotencyKey String              @unique
   sentAt         DateTime?           @db.Timestamptz(3)
+  /// lease ของงานที่เป็น SENDING: เลยเวลานี้แล้วยังไม่จบ ถือว่า dispatcher ตัวนั้นตาย หยิบส่งใหม่ได้
+  lockedUntil    DateTime?           @db.Timestamptz(3)
 
-  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  booking      Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  mockMessages MockMessage[]
 
   @@index([status, sendAt])
+  @@index([status, lockedUntil])
+  @@index([bookingId])
+}
+
+/// ข้อความที่ระบบ "ส่ง" ในโหมด mock (Spec §9.4–9.5) ใช้แสดงในกล่องข้อความจำลองของหลังบ้าน (M6)
+/// ผู้รับถูกซ่อนบางส่วน และ manage token ในเนื้อหาถูกแทนด้วย [ซ่อนไว้]
+model MockMessage {
+  id        String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId  String              @db.Uuid
+  bookingId String              @db.Uuid
+  jobId     String              @db.Uuid
+  channel   NotificationChannel
+  template  String
+  /// ผู้รับแบบซ่อนบางส่วน เช่น s***@example.com
+  to        String
+  subject   String?
+  html      String?
+  text      String
+  createdAt DateTime            @db.Timestamptz(3)
+
+  tenant  Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  booking Booking         @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  job     NotificationJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, createdAt])
+  @@index([jobId])
 }
 
 model StaffUser {

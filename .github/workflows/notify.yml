@@ -1,0 +1,34 @@
+# ตัวกระตุ้นการแจ้งเตือนตามเวลา (Spec §9.3): เรียก POST /api/jobs/dispatch ทุก 15 นาที
+# ต้องตั้ง repository secrets: DISPATCH_URL (เช่น https://<โดเมน>/api/jobs/dispatch) และ CRON_SECRET
+# ถ้ายังไม่ได้ตั้ง (ก่อน M7) workflow จะข้ามโดยไม่ล้ม
+name: Notify dispatch
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: notify-dispatch
+  cancel-in-progress: false
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Call dispatch endpoint
+        env:
+          DISPATCH_URL: ${{ secrets.DISPATCH_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$DISPATCH_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "::notice::ยังไม่ได้ตั้ง secret DISPATCH_URL/CRON_SECRET จึงข้ามรอบนี้"
+            exit 0
+          fi
+          curl --fail-with-body --silent --show-error \
+            --max-time 60 --retry 2 --retry-delay 10 \
+            -X POST -H "Authorization: Bearer ${CRON_SECRET}" \
+            "$DISPATCH_URL"

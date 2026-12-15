@@ -90,13 +90,16 @@ Customer      id, tenantId, name, phone, email?, lineUserId?, note?
               UNIQUE(tenantId, phone)  -- ฟอร์มจองสาธารณะสร้างได้แต่แก้ไม่ได้ แก้ได้เฉพาะ staff
 Booking       id, tenantId, resourceId, serviceId, customerId, options(json),
               contactName, contactPhone, contactEmail?,   -- ข้อมูลติดต่อของนัดนี้ (snapshot) การแจ้งเตือนใช้ชุดนี้เสมอ
+              contactLineUserId?,                         -- LINE ที่ผูกกับนัดนี้ (ผูกหลังจอง) null = ยังไม่ผูก
               startsAt, endsAt, blockedRange tstzrange,   -- [startsAt, endsAt + buffer)
               status(PENDING|CONFIRMED|COMPLETED|CANCELLED|NO_SHOW),
               manageTokenHash, rescheduleCount, createdVia(CUSTOMER|ADMIN), version
 BookingEvent  id, bookingId, type, fromStatus?, toStatus?, actor(CUSTOMER|STAFF|SYSTEM), at, meta
 NotificationJob id, tenantId, bookingId, channel(EMAIL|LINE), template, sendAt,
               status(PENDING|SENDING|SENT|FAILED|CANCELLED), attempts, lastError?,
-              idempotencyKey UNIQUE, sentAt?
+              idempotencyKey UNIQUE, sentAt?, lockedUntil?   -- lockedUntil = lease ของงานที่เป็น SENDING
+MockMessage   id, tenantId, bookingId, jobId, channel, template, to(ซ่อนบางส่วน), subject?, html?, text, createdAt
+              -- ข้อความที่ "ส่ง" ในโหมด mock สำหรับกล่องข้อความจำลอง (token ในเนื้อหาถูกซ่อน)
 StaffUser     id, email, passwordHash, name
 Membership    staffUserId, tenantId, role(OWNER|STAFF)
 ```
@@ -178,7 +181,8 @@ ALTER TABLE "Booking" ADD CONSTRAINT booking_no_overlap
 
 ## 8. ลิงก์จัดการนัดของลูกค้า
 
-- หลังจองเสร็จ ระบบสร้าง token สุ่ม 32 ไบต์ (base64url) เก็บในฐานข้อมูลเฉพาะ `sha256` และส่ง token จริงไปในอีเมลกับ LINE เท่านั้น
+- หลังจองเสร็จ ระบบสร้าง token 32 ไบต์ (base64url) = `HMAC-SHA256(MANAGE_TOKEN_SECRET, bookingId)` เก็บในฐานข้อมูลเฉพาะ `sha256` และส่ง token จริงไปในอีเมลกับ LINE เท่านั้น dispatcher คำนวณ token ใหม่จาก `bookingId` ตอนส่งข้อความ จึงไม่ต้องเก็บ token ไว้ที่ใดเลย
+- `MANAGE_TOKEN_SECRET` ต้องยาวอย่างน้อย 32 ไบต์ ตรวจด้วย Zod ตอนเริ่มแอป (ไม่มีหรือสั้นเกิน แอปไม่เริ่ม) ตอนรับ token ให้หาจาก hash แล้วเทียบกับ token ที่คำนวณใหม่ด้วย `timingSafeEqual` ถ้าเปลี่ยน secret ลิงก์เดิมทั้งหมดใช้ไม่ได้
 - URL: `/{tenant}/manage/{token}` ดูนัด ยกเลิก หรือเลื่อนได้ตาม policy
 - token จะหมดอายุหลังนัดจบไป 7 วัน และหน้านี้ใส่ `noindex`
 - จำกัดอัตราการเรียก (rate limit) ที่ endpoint จองและหน้าจัดการนัดต่อ IP แบบง่าย
@@ -200,7 +204,10 @@ ALTER TABLE "Booking" ADD CONSTRAINT booking_no_overlap
 ### 9.2 Outbox + Dispatcher
 - ทุกเหตุการณ์จะสร้างแถว `NotificationJob` **ใน transaction เดียวกับการเปลี่ยนแปลงนัด**
 - `idempotencyKey = {bookingId}:{template}:{channel}:{startsAt ISO}` ถ้าเลื่อนนัด งานเตือนเดิมจะถูกเปลี่ยนเป็น `CANCELLED` แล้วสร้างงานใหม่ตามเวลาใหม่ ข้อความจึงไม่ซ้ำและไม่ส่งตามเวลาเก่า
-- `POST /api/jobs/dispatch` ต้องมี `Authorization: Bearer $CRON_SECRET` จะดึงงานที่ `sendAt <= now` ด้วย `FOR UPDATE SKIP LOCKED` ครั้งละไม่เกิน 50 งาน แล้วส่ง ถ้าล้มเหลวจะ retry แบบ backoff สูงสุด 3 ครั้ง
+- `POST /api/jobs/dispatch` ต้องมี `Authorization: Bearer $CRON_SECRET` จะดึงงานที่ `sendAt <= now` ด้วย `FOR UPDATE SKIP LOCKED` ครั้งละไม่เกิน 20 งาน (ให้ส่งทันภายใน 300 วินาทีของ Vercel Hobby แม้ทุกงานรอจน timeout 10 วินาที) แล้วส่ง ถ้าล้มเหลวจะ retry แบบ backoff สูงสุด 3 ครั้ง (รอ 5, 15, 45 นาที รายละเอียดใน `docs/DECISIONS.md`)
+- **lease:** ตอนหยิบตั้ง `status = SENDING` และ `lockedUntil = now + 5 นาที` ถ้า dispatcher ตายกลางทาง รอบถัดไปจะหยิบงาน `SENDING` ที่ `lockedUntil < now` กลับมาส่งใหม่ (`attempts += 1` ใช้ขีดจำกัด retry เดิม ลองครบแล้วเป็น `FAILED`) และบันทึกผลได้เฉพาะ dispatcher ที่ยังถือ lease อยู่
+- **กันส่งซ้ำที่ผู้ให้บริการ:** LINE ส่ง `X-Line-Retry-Key` และ Resend ส่ง `Idempotency-Key` เป็น `NotificationJob.id` ทั้งคู่ (เก็บ 24 ชม.) การส่งใหม่หลัง lease หมดจึงไม่ทำให้ลูกค้าได้ข้อความซ้ำ
+- งาน LINE ส่งไปที่ `Booking.contactLineUserId` งานอีเมลส่งไปที่ `Booking.contactEmail` ถ้าไม่มีผู้รับตอนส่ง งานจะเป็น `CANCELLED` (`NO_RECIPIENT`)
 - งานเตือนที่ dispatcher มาหยิบช้ากว่ากำหนดเกิน 60 นาที (และนัดยังไม่เริ่ม) ยังส่งได้ แต่ถ้านัดเริ่มไปแล้วให้ `CANCELLED`
 
 ### 9.3 ตัวกระตุ้นตามเวลา (โฮสต์ฟรี)

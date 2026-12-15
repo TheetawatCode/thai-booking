@@ -87,7 +87,9 @@ WorkingHours  id, tenantId, resourceId?, weekday(0-6), opensAt('10:00'), closesA
               breakStart?, breakEnd?              -- resourceId=null คือเวลาของร้าน
 TimeOff       id, tenantId, resourceId?, startsAt, endsAt, reason  -- วันหยุดร้าน/ลางาน
 Customer      id, tenantId, name, phone, email?, lineUserId?, note?
+              UNIQUE(tenantId, phone)  -- ฟอร์มจองสาธารณะสร้างได้แต่แก้ไม่ได้ แก้ได้เฉพาะ staff
 Booking       id, tenantId, resourceId, serviceId, customerId, options(json),
+              contactName, contactPhone, contactEmail?,   -- ข้อมูลติดต่อของนัดนี้ (snapshot) การแจ้งเตือนใช้ชุดนี้เสมอ
               startsAt, endsAt, blockedRange tstzrange,   -- [startsAt, endsAt + buffer)
               status(PENDING|CONFIRMED|COMPLETED|CANCELLED|NO_SHOW),
               manageTokenHash, rescheduleCount, createdVia(CUSTOMER|ADMIN), version

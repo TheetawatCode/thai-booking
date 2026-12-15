@@ -1,4 +1,8 @@
-// โมเดลข้อมูลจริงจะเพิ่มใน M2 ตาม docs/SPEC.md §5
+// โมเดลข้อมูลตาม docs/SPEC.md §5
+// - เวลาทุกฟิลด์เป็น timestamptz (UTC) ส่วนตรรกะคิดในเขตเวลาของร้าน
+// - Booking.blockedRange เป็น tstzrange [startsAt, endsAt + buffer) ที่ exclusion constraint
+//   booking_no_overlap ใช้กันจองซ้อน (สร้างด้วย raw SQL ใน migration เพราะ Prisma ไม่รองรับ)
+//   Prisma จึงสร้าง Booking ผ่าน client ไม่ได้ ต้องเขียนผ่าน src/server/booking/repository.ts เท่านั้น
 
 generator client {
   provider = "prisma-client"
@@ -7,4 +11,287 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+enum ResourceKind {
+  PERSON
+  ROOM
+  COURT
+  BAY
+}
+
+enum ServiceMode {
+  FIXED
+  MULTI_SLOT
+}
+
+enum ServiceOptionKind {
+  VARIANT
+  ADDON
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum BookingCreatedVia {
+  CUSTOMER
+  ADMIN
+}
+
+enum Actor {
+  CUSTOMER
+  STAFF
+  SYSTEM
+}
+
+enum BookingEventType {
+  CREATED
+  RESCHEDULED
+  STATUS_CHANGED
+}
+
+enum NotificationChannel {
+  EMAIL
+  LINE
+}
+
+enum NotificationStatus {
+  PENDING
+  SENDING
+  SENT
+  FAILED
+  CANCELLED
+}
+
+enum MembershipRole {
+  OWNER
+  STAFF
+}
+
+model Tenant {
+  id                   String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug                 String  @unique
+  name                 String
+  themeKey             String
+  timezone             String  @default("Asia/Bangkok")
+  resourceLabel        String
+  /// ตรวจด้วย bookingPolicySchema (src/server/booking/policy-schema.ts)
+  bookingPolicy        Json
+  notificationSettings Json    @default("{}")
+  isDemo               Boolean @default(true)
+
+  resources        Resource[]
+  services         Service[]
+  workingHours     WorkingHours[]
+  timeOff          TimeOff[]
+  customers        Customer[]
+  bookings         Booking[]
+  notificationJobs NotificationJob[]
+  memberships      Membership[]
+}
+
+model Resource {
+  id          String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId    String       @db.Uuid
+  name        String
+  kind        ResourceKind
+  avatarStyle String?
+  isActive    Boolean      @default(true)
+  sortOrder   Int          @default(0)
+
+  tenant       Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  services     ResourceService[]
+  workingHours WorkingHours[]
+  timeOff      TimeOff[]
+  bookings     Booking[]
+
+  @@index([tenantId])
+}
+
+model Service {
+  id             String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId       String      @db.Uuid
+  name           String
+  description    String?
+  durationMin    Int
+  bufferAfterMin Int         @default(0)
+  priceSatang    Int?
+  mode           ServiceMode @default(FIXED)
+  slotStepMin    Int?
+  maxSlots       Int?
+  isActive       Boolean     @default(true)
+
+  tenant    Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  options   ServiceOption[]
+  resources ResourceService[]
+  bookings  Booking[]
+
+  @@index([tenantId])
+}
+
+model ServiceOption {
+  id               String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  serviceId        String            @db.Uuid
+  label            String
+  extraDurationMin Int               @default(0)
+  kind             ServiceOptionKind
+
+  service Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@index([serviceId])
+}
+
+/// resource ไหนทำบริการไหนได้
+model ResourceService {
+  resourceId String @db.Uuid
+  serviceId  String @db.Uuid
+
+  resource Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  service  Service  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@id([resourceId, serviceId])
+}
+
+/// resourceId = null คือเวลาของร้าน, เวลาเป็น "HH:mm" ในเขตเวลาของร้าน, weekday 0 = อาทิตย์
+model WorkingHours {
+  id         String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId   String  @db.Uuid
+  resourceId String? @db.Uuid
+  weekday    Int
+  opensAt    String  @db.VarChar(5)
+  closesAt   String  @db.VarChar(5)
+  breakStart String? @db.VarChar(5)
+  breakEnd   String? @db.VarChar(5)
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  resource Resource? @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, weekday])
+}
+
+/// วันหยุดร้าน (resourceId = null) หรือวันลาของ resource
+model TimeOff {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId   String   @db.Uuid
+  resourceId String?  @db.Uuid
+  startsAt   DateTime @db.Timestamptz(3)
+  endsAt     DateTime @db.Timestamptz(3)
+  reason     String?
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  resource Resource? @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, startsAt])
+}
+
+model Customer {
+  id         String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId   String  @db.Uuid
+  name       String
+  /// เก็บเป็นตัวเลขล้วน เช่น 0815550001
+  phone      String
+  email      String?
+  lineUserId String?
+  note       String?
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  bookings Booking[]
+
+  @@unique([tenantId, phone])
+}
+
+model Booking {
+  id              String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId        String                   @db.Uuid
+  resourceId      String                   @db.Uuid
+  serviceId       String                   @db.Uuid
+  customerId      String                   @db.Uuid
+  /// ข้อมูลติดต่อของนัดนี้ตามที่ผู้จองกรอก (snapshot) การแจ้งเตือนใช้ชุดนี้เสมอ ไม่ใช้ข้อมูลใน Customer
+  contactName     String
+  /// ตัวเลขล้วน เช่น 0815550001
+  contactPhone    String
+  contactEmail    String?
+  /// snapshot ของตัวเลือกที่จอง: { slots, items: [{ id, label, kind, extraDurationMin }] }
+  options         Json                     @default("{}")
+  startsAt        DateTime                 @db.Timestamptz(3)
+  endsAt          DateTime                 @db.Timestamptz(3)
+  /// [startsAt, endsAt + buffer)
+  blockedRange    Unsupported("tstzrange")
+  status          BookingStatus
+  /// sha256 (hex) ของ manage token เท่านั้น ห้ามเก็บ token จริง
+  manageTokenHash String                   @unique
+  rescheduleCount Int                      @default(0)
+  createdVia      BookingCreatedVia
+  version         Int                      @default(1)
+  createdAt       DateTime                 @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime                 @default(now()) @db.Timestamptz(3)
+
+  tenant           Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  resource         Resource          @relation(fields: [resourceId], references: [id])
+  service          Service           @relation(fields: [serviceId], references: [id])
+  customer         Customer          @relation(fields: [customerId], references: [id])
+  events           BookingEvent[]
+  notificationJobs NotificationJob[]
+
+  @@index([tenantId, startsAt])
+  @@index([resourceId, startsAt])
+}
+
+model BookingEvent {
+  id         String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  bookingId  String           @db.Uuid
+  type       BookingEventType
+  fromStatus BookingStatus?
+  toStatus   BookingStatus?
+  actor      Actor
+  at         DateTime         @db.Timestamptz(3)
+  meta       Json?
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([bookingId, at])
+}
+
+model NotificationJob {
+  id             String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId       String              @db.Uuid
+  bookingId      String              @db.Uuid
+  channel        NotificationChannel
+  template       String
+  sendAt         DateTime            @db.Timestamptz(3)
+  status         NotificationStatus  @default(PENDING)
+  attempts       Int                 @default(0)
+  lastError      String?
+  idempotencyKey String              @unique
+  sentAt         DateTime?           @db.Timestamptz(3)
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([status, sendAt])
+}
+
+model StaffUser {
+  id           String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email        String @unique
+  passwordHash String
+  name         String
+
+  memberships Membership[]
+}
+
+model Membership {
+  staffUserId String         @db.Uuid
+  tenantId    String         @db.Uuid
+  role        MembershipRole
+
+  staffUser StaffUser @relation(fields: [staffUserId], references: [id], onDelete: Cascade)
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@id([staffUserId, tenantId])
 }

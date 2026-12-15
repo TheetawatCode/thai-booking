@@ -58,3 +58,24 @@ export function nextAfterFailure(args: {
   const waitMin = RETRY_BACKOFF_MIN[Math.max(0, args.attempts - 1)];
   return { status: "PENDING", sendAt: new Date(args.now.getTime() + waitMin * 60_000) };
 }
+
+/** lease ของงานที่ถูกหยิบไปส่ง (นาที) ต้องไม่น้อยกว่า maxDuration ของ function (Vercel Hobby 300 วินาที) */
+export const LEASE_MIN = 5;
+
+export function leaseUntil(now: Date): Date {
+  return new Date(now.getTime() + LEASE_MIN * 60_000);
+}
+
+/** งานที่ lease หมดแล้วหยิบส่งใหม่ได้ ถ้ายังลองไม่ครบ MAX_ATTEMPTS (การหยิบใหม่นับเป็นอีกครั้ง) */
+export function canReclaimExpiredLease(attempts: number): boolean {
+  return attempts < MAX_ATTEMPTS;
+}
+
+/** timeout ของการเรียกผู้ให้บริการแต่ละครั้ง */
+export const SEND_TIMEOUT_MS = 10_000;
+
+/**
+ * จำนวนงานต่อรอบ: กรณีแย่สุดทุกงานรอจน timeout = 20 × 10 วินาที = 200 วินาที
+ * ยังเหลือเวลาก่อน function ของ Vercel Hobby ถูกตัดที่ 300 วินาที และก่อน lease 5 นาทีหมด
+ */
+export const DISPATCH_BATCH_LIMIT = 20;

@@ -1,13 +1,19 @@
 /**
  * Dispatcher ของ outbox (Spec §9.2)
- * 1. หยิบงาน PENDING ที่ถึงเวลา ครั้งละไม่เกิน 50 งาน ด้วย FOR UPDATE SKIP LOCKED แล้วเปลี่ยนเป็น SENDING
- *    ในคำสั่งเดียว dispatcher ที่ทำงานพร้อมกันจึงไม่มีทางหยิบงานเดียวกัน
- * 2. ส่งทีละงานนอก transaction (ไม่ถือ lock ระหว่างรอผู้ให้บริการ)
- * 3. บันทึกผล SENT / PENDING (retry แบบ backoff) / FAILED / CANCELLED เฉพาะงานที่ยังเป็น SENDING
- * ถ้า process ตายระหว่างข้อ 2–3 งานจะค้างเป็น SENDING และไม่ถูกส่งซ้ำ (เลือก at-most-once)
+ * 1. งาน SENDING ที่ lease หมดและลองครบ MAX_ATTEMPTS แล้ว → FAILED (LEASE_EXPIRED)
+ * 2. หยิบงาน PENDING ที่ถึงเวลา และงาน SENDING ที่ lease หมด (dispatcher ตัวก่อนตายกลางทาง)
+ *    ครั้งละไม่เกิน DISPATCH_BATCH_LIMIT ด้วย FOR UPDATE SKIP LOCKED แล้วตั้ง SENDING,
+ *    lockedUntil = now + 5 นาที, attempts + 1 ในคำสั่งเดียว dispatcher ที่ทำงานพร้อมกันจึงไม่หยิบงานเดียวกัน
+ * 3. ส่งทีละงานนอก transaction (ไม่ถือ lock ระหว่างรอผู้ให้บริการ)
+ * 4. บันทึกผลเฉพาะเมื่องานยังเป็น lease ของเรา (SENDING และ attempts เท่าตอนหยิบ)
+ * การส่งใหม่หลัง lease หมดเป็น at-least-once ส่วนผู้ให้บริการกันซ้ำด้วย id ของงาน
+ * (LINE: X-Line-Retry-Key, Resend: Idempotency-Key ทั้งคู่เก็บ 24 ชม.)
  */
 import {
+  DISPATCH_BATCH_LIMIT,
+  MAX_ATTEMPTS,
   decideDispatch,
+  leaseUntil,
   nextAfterFailure,
   renderEmail,
   renderLine,
@@ -19,8 +25,6 @@ import type { PrismaClient } from "@/generated/prisma/client";
 
 import { deriveManageToken } from "../booking/token";
 import type { OutgoingMessage, SendResult, Senders } from "./senders";
-
-export const DISPATCH_BATCH_LIMIT = 50;
 
 export interface DispatchDeps {
   prisma: PrismaClient;
@@ -48,16 +52,26 @@ interface ClaimedJob {
   attempts: number;
 }
 
+/** lease หมดแล้วแต่ลองครบแล้ว ส่งใหม่ไม่ได้ */
+async function failExhaustedLeases(prisma: PrismaClient, now: Date): Promise<number> {
+  return prisma.$executeRaw`
+    UPDATE "NotificationJob"
+    SET status = 'FAILED', "lockedUntil" = NULL, "lastError" = 'LEASE_EXPIRED'
+    WHERE status = 'SENDING' AND "lockedUntil" < ${now} AND attempts >= ${MAX_ATTEMPTS}`;
+}
+
 async function claimDueJobs(prisma: PrismaClient, now: Date, limit: number): Promise<ClaimedJob[]> {
   return prisma.$queryRaw<ClaimedJob[]>`
     WITH due AS (
       SELECT id FROM "NotificationJob"
-      WHERE status = 'PENDING' AND "sendAt" <= ${now}
+      WHERE (status = 'PENDING' AND "sendAt" <= ${now})
+         OR (status = 'SENDING' AND "lockedUntil" < ${now} AND attempts < ${MAX_ATTEMPTS})
       ORDER BY "sendAt", id
       LIMIT ${limit}
       FOR UPDATE SKIP LOCKED
     )
-    UPDATE "NotificationJob" AS j SET status = 'SENDING', attempts = j.attempts + 1
+    UPDATE "NotificationJob" AS j
+    SET status = 'SENDING', "lockedUntil" = ${leaseUntil(now)}, attempts = j.attempts + 1
     FROM due WHERE j.id = due.id
     RETURNING j.id, j."tenantId", j."bookingId", j.channel::text AS channel, j.template,
       j."idempotencyKey", j.attempts`;
@@ -71,6 +85,7 @@ export async function dispatchDueJobs(
   const now = deps.clock.now();
   const summary: DispatchSummary = { claimed: 0, sent: 0, retried: 0, failed: 0, cancelled: 0 };
 
+  summary.failed += await failExhaustedLeases(prisma, now);
   const jobs = await claimDueJobs(
     prisma,
     now,
@@ -85,18 +100,27 @@ export async function dispatchDueJobs(
   });
   const byId = new Map(bookings.map((b) => [b.id, b]));
 
-  /** อัปเดตเฉพาะงานที่ยังเป็น SENDING ของเรา */
-  const finish = (
+  /**
+   * บันทึกผลเฉพาะเมื่อ lease ยังเป็นของเรา (attempts ไม่เปลี่ยนตั้งแต่หยิบ) ถ้าเราช้าจน lease หมด
+   * และ dispatcher ตัวอื่นหยิบไปแล้ว ผลของเราจะไม่ทับของเขา คืน true ถ้าบันทึกได้
+   */
+  const finish = async (
     job: ClaimedJob,
     data: Parameters<PrismaClient["notificationJob"]["updateMany"]>[0]["data"],
-  ) => prisma.notificationJob.updateMany({ where: { id: job.id, status: "SENDING" }, data });
+  ) => {
+    const { count } = await prisma.notificationJob.updateMany({
+      where: { id: job.id, status: "SENDING", attempts: job.attempts },
+      data: { ...data, lockedUntil: null },
+    });
+    return count === 1;
+  };
 
   for (const job of jobs) {
     const booking = byId.get(job.bookingId);
     // งานต้องเป็นของร้านเดียวกับนัดเสมอ
     if (!booking || booking.tenantId !== job.tenantId) {
-      await finish(job, { status: "CANCELLED", lastError: "BOOKING_NOT_FOUND" });
-      summary.cancelled++;
+      if (await finish(job, { status: "CANCELLED", lastError: "BOOKING_NOT_FOUND" }))
+        summary.cancelled++;
       continue;
     }
 
@@ -109,11 +133,13 @@ export async function dispatchDueJobs(
       hasRecipient: !!to,
     });
     if (decision.action === "CANCEL" || !to) {
-      await finish(job, {
-        status: "CANCELLED",
-        lastError: decision.action === "CANCEL" ? decision.reason : "NO_RECIPIENT",
-      });
-      summary.cancelled++;
+      if (
+        await finish(job, {
+          status: "CANCELLED",
+          lastError: decision.action === "CANCEL" ? decision.reason : "NO_RECIPIENT",
+        })
+      )
+        summary.cancelled++;
       continue;
     }
 
@@ -157,19 +183,16 @@ export async function dispatchDueJobs(
     }
 
     if (result.ok) {
-      await finish(job, { status: "SENT", sentAt: now, lastError: null });
-      summary.sent++;
+      if (await finish(job, { status: "SENT", sentAt: now, lastError: null })) summary.sent++;
     } else if (result.blocked) {
-      await finish(job, { status: "CANCELLED", lastError: result.error });
-      summary.cancelled++;
+      if (await finish(job, { status: "CANCELLED", lastError: result.error })) summary.cancelled++;
     } else {
       const next = nextAfterFailure({ attempts: job.attempts, retryable: result.retryable, now });
       if (next.status === "PENDING") {
-        await finish(job, { status: "PENDING", sendAt: next.sendAt, lastError: result.error });
-        summary.retried++;
+        if (await finish(job, { status: "PENDING", sendAt: next.sendAt, lastError: result.error }))
+          summary.retried++;
       } else {
-        await finish(job, { status: "FAILED", lastError: result.error });
-        summary.failed++;
+        if (await finish(job, { status: "FAILED", lastError: result.error })) summary.failed++;
       }
     }
   }

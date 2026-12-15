@@ -1,10 +1,5 @@
 export { applyNotificationPlan } from "./enqueue";
-export {
-  DISPATCH_BATCH_LIMIT,
-  dispatchDueJobs,
-  type DispatchDeps,
-  type DispatchSummary,
-} from "./dispatch";
+export { dispatchDueJobs, type DispatchDeps, type DispatchSummary } from "./dispatch";
 export {
   createLineSender,
   createMockSender,

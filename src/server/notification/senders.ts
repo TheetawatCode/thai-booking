@@ -4,6 +4,7 @@
  * error ที่คืนเป็นรหัสสั้นๆ เท่านั้น ไม่มีเนื้อหาจากผู้ให้บริการ (อาจมีอีเมลหรือเบอร์ของลูกค้า)
  */
 import {
+  SEND_TIMEOUT_MS,
   maskEmail,
   maskLineUserId,
   type NotificationChannel,
@@ -90,7 +91,7 @@ async function post(
       method: "POST",
       headers: { "content-type": "application/json", ...headers },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(10_000),
+      signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
     });
   } catch {
     return { ok: false, retryable: true, error: `${provider}:NETWORK` };
@@ -99,7 +100,10 @@ async function post(
   return httpFailure(provider, res.status);
 }
 
-/** Resend: POST /emails พร้อม Idempotency-Key (เก็บ 24 ชม.) กันส่งซ้ำเมื่อ retry */
+/**
+ * Resend: POST /emails พร้อม Idempotency-Key = id ของงาน (Resend เก็บ key 24 ชม.)
+ * ส่งใหม่หลัง lease หมดหรือ retry จึงไม่ได้อีเมลซ้ำ ถ้าคำขอแรกไปถึง Resend แล้ว
+ */
 export function createResendSender(opts: {
   apiKey: string;
   from: string;
@@ -112,7 +116,7 @@ export function createResendSender(opts: {
         "resend",
         fetchFn,
         "https://api.resend.com/emails",
-        { authorization: `Bearer ${opts.apiKey}`, "idempotency-key": msg.idempotencyKey },
+        { authorization: `Bearer ${opts.apiKey}`, "idempotency-key": msg.jobId },
         { from: opts.from, to: [msg.to], subject: msg.subject, html: msg.html, text: msg.text },
       ),
   };

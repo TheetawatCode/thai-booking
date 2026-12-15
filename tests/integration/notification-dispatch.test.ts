@@ -366,8 +366,11 @@ describe("กล่องข้อความจำลอง (mock)", () => {
 
 describe("lease: งานที่ค้าง SENDING", () => {
   /** ทำให้งานยืนยันการจองค้างเป็น SENDING เหมือน dispatcher ตัวก่อนตายกลางทาง */
+  let stuckSeq = 0;
   async function stuckJob(lockedUntil: Date, attempts = 1) {
-    const { booking } = await book();
+    // แต่ละงานใช้นัดคนละเวลา
+    const hm = ["10:00", "11:30", "14:30", "16:00"][stuckSeq++ % 4];
+    const { booking } = await book(customer(), { hm });
     const job = await prisma.notificationJob.findFirstOrThrow({
       where: { bookingId: booking.id, template: "BOOKED" },
     });

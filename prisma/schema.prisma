@@ -273,12 +273,15 @@ model NotificationJob {
   lastError      String?
   idempotencyKey String              @unique
   sentAt         DateTime?           @db.Timestamptz(3)
+  /// lease ของงานที่เป็น SENDING: เลยเวลานี้แล้วยังไม่จบ ถือว่า dispatcher ตัวนั้นตาย หยิบส่งใหม่ได้
+  lockedUntil    DateTime?           @db.Timestamptz(3)
 
   tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   booking      Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
   mockMessages MockMessage[]
 
   @@index([status, sendAt])
+  @@index([status, lockedUntil])
   @@index([bookingId])
 }
 

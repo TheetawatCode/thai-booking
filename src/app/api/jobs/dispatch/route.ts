@@ -7,6 +7,13 @@ import { getPrisma } from "@/server/db";
 import { getServerEnv } from "@/server/env";
 import { createSenders, dispatchDueJobs, isCronAuthorized } from "@/server/notification";
 
+/**
+ * Vercel Hobby: ค่าเริ่มต้นและค่าสูงสุดคือ 300 วินาที (Fluid compute) ตั้งไว้ให้ชัด
+ * งานต่อรอบ (DISPATCH_BATCH_LIMIT × SEND_TIMEOUT_MS = 200 วินาที) จึงจบก่อนถูกตัด
+ * และ lease 5 นาทีไม่หมดระหว่างที่ function ยังทำงาน
+ */
+export const maxDuration = 300;
+
 export async function POST(request: Request): Promise<Response> {
   const env = getServerEnv();
   if (!isCronAuthorized(request.headers.get("authorization"), env.CRON_SECRET)) {

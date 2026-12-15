@@ -142,7 +142,7 @@
 - **การยกเลิกงาน:** เลื่อนนัด/complete/no_show ยกเลิกเฉพาะงานเตือนที่ PENDING ส่วนยกเลิกนัดยกเลิกทุกงานที่ PENDING (รวมข้อความ "จองสำเร็จ" ที่ยังไม่ได้ส่ง) แล้วสร้างข้อความแจ้งยกเลิก `lastError` ของงานที่ถูกยกเลิกคือ `BOOKING_<เหตุการณ์>`
 - **idempotencyKey ซ้ำ:** ใช้ `ON CONFLICT ("idempotencyKey") DO UPDATE ... WHERE status = 'CANCELLED'` เลื่อนไปแล้วเลื่อนกลับเวลาเดิม งานเดิมจึงกลับมา PENDING (ไม่ชน unique) ส่วนงานที่ส่งไปแล้วไม่ถูกส่งซ้ำ
 - **retry:** ส่งครั้งแรก + retry 3 ครั้ง (รวม 4) รอ 5, 15, 45 นาที (ตัว cron 15 นาทีจึงหยิบจริงตามรอบถัดไป) HTTP 429/5xx/เครือข่ายล่ม/exception ลองใหม่ได้ 4xx อื่นเป็น `FAILED` ทันที `lastError` เก็บแค่รหัส เช่น `resend:HTTP_503` ไม่เก็บเนื้อหาจากผู้ให้บริการ
-- **การหยิบงาน:** CTE `SELECT … FOR UPDATE SKIP LOCKED LIMIT 50` + `UPDATE … SET status = 'SENDING', attempts + 1` ในคำสั่งเดียว แล้วส่งนอก transaction และอัปเดตผลเฉพาะแถวที่ยังเป็น SENDING ถ้า process ตายระหว่างส่ง งานค้างเป็น SENDING และไม่ถูกส่งซ้ำ (เลือก at-most-once ไม่มีการกู้อัตโนมัติใน v1 ดูได้ในหลังบ้าน M6) Resend ใช้ `Idempotency-Key` = idempotencyKey ของงาน และ LINE ใช้ `X-Line-Retry-Key` = id ของงาน (LINE ตอบ 409 เมื่อ key ถูกรับไปแล้ว ถือว่าสำเร็จ)
+- **การหยิบงาน:** CTE `SELECT … FOR UPDATE SKIP LOCKED` + `UPDATE … SET status = 'SENDING', attempts + 1` ในคำสั่งเดียว แล้วส่งนอก transaction ~~งานที่ค้าง SENDING ไม่ถูกส่งซ้ำ (at-most-once)~~ **เปลี่ยนเป็น lease + retry แล้ว ดูหัวข้อ "lease ของงานที่กำลังส่ง" ด้านล่าง**
 - **ทดสอบว่า lock ทำงานจริง:** ลบ `FOR UPDATE SKIP LOCKED` ชั่วคราวแล้วเทสต์ dispatcher พร้อมกันล้ม 2 ข้อ แล้วใส่กลับ
 - **สถานะนัดตอนส่ง:** งานเตือนของนัดที่ไม่ใช่ CONFIRMED หรือเริ่มไปแล้ว (`startsAt <= now`) เป็น `CANCELLED` ข้อความประเภทอื่นส่งตามปกติ
 - **กล่องข้อความจำลอง:** ตาราง `MockMessage` (Spec §9.4 "บันทึกลงตาราง") ผู้รับเก็บแบบซ่อนบางส่วน (`s***@example.com`, `U…1234`) และ manage token ในเนื้อหาถูกแทนด้วย `[ซ่อนไว้]` ฐานข้อมูลจึงยังไม่มี token จริงเลย `listMockMessages(prisma, tenantId)` กรองด้วย tenantId ที่ต้องมาจาก Membership (M6)
@@ -156,7 +156,7 @@
   - แพลนถัดไป Pro $20/เดือน 50,000 อีเมล ไม่มีโควตารายวัน
   - rate limit 10 คำขอ/วินาที/ทีม (เกินได้ 429)
   - ถ้ายังไม่ยืนยันโดเมน (ใช้ `onboarding@resend.dev`) ส่งได้เฉพาะอีเมลของบัญชี Resend เอง (ได้ 403) ดังนั้นโหมด live ของ Demo จึงจำกัดผู้รับด้วย allowlist อยู่แล้ว
-  - `Idempotency-Key` ยาวไม่เกิน 256 ตัวอักษร เก็บ 24 ชม. (key ของเรายาว ~90 ตัวอักษร)
+  - `Idempotency-Key` ยาวไม่เกิน 256 ตัวอักษร เก็บ 24 ชม. (ใช้ id ของงาน ซึ่งเป็น UUID 36 ตัวอักษร)
 - **LINE Messaging API** (developers.line.biz/en/docs/messaging-api/pricing, lineforbusiness.com/th/service/line-oa-features/broadcast-message)
   - push, multicast, broadcast และ narrowcast นับโควตา ส่วน reply ไม่นับ นับตามจำนวนผู้รับ ไม่ใช่จำนวน message object ต่อคำขอ เกินโควตาได้ error และไม่ส่ง
   - แพลนไทย (ยังไม่รวม VAT 7%): ฟรี 300 ข้อความ/เดือน (ตารางไม่มีตัวเลือกซื้อเพิ่ม), เบสิก 1,280 บาท 15,000 ข้อความ (ส่วนเกิน 0.1 บาท), โปร 1,780 บาท 35,000 ข้อความ (ส่วนเกิน 0.06 บาท) ตรงกับที่จดไว้ 11 ธ.ค. 2569 ส่วนที่เพิ่มคือราคาส่วนเกินของแพลนเสียเงิน
@@ -164,3 +164,22 @@
   - `X-Line-Retry-Key` ต้องเป็น UUID ใช้ได้ 24 ชม. ส่งซ้ำได้ 409
   - LINE Notify ปิดบริการ 31 มี.ค. 2568 (notify-bot.line.me/closing-announce)
 - **สรุป:** โหมด mock ไม่มีค่าใช้จ่าย โหมด live ของ Demo จำกัดด้วย allowlist จึงไม่เกิน 100 อีเมล/วัน และ 300 ข้อความ LINE/เดือน ไม่ต้องจ่ายเงิน
+
+## 2569-12-15 · lease ของงานที่กำลังส่ง แทน at-most-once (M4, ก่อน merge PR #5)
+- **ปัญหา:** แบบเดิมถ้า dispatcher ตายระหว่างส่ง (เช่น function ถูกตัด) งานค้าง SENDING ตลอดไป ลูกค้าไม่ได้ข้อความเลย
+- **ทางเลือก:** at-most-once (เดิม) / lease + retry (at-least-once ฝั่งเรา แล้วให้ผู้ให้บริการกันซ้ำ) / ถือ row lock ระหว่างส่ง (transaction ค้างระหว่างรอเครือข่าย)
+- **เลือก:** lease + retry ตามที่เจ้าของโปรเจกต์กำหนด
+  1. ตอนหยิบตั้ง `status = SENDING`, `lockedUntil = now + 5 นาที`, `attempts += 1` (คอลัมน์ใหม่ `NotificationJob.lockedUntil` + check constraint `notification_job_lease_only_when_sending`: มี lockedUntil ก็ต่อเมื่อเป็น SENDING)
+  2. รอบถัดไปหยิบงาน `SENDING` ที่ `lockedUntil < now` (ขอบพอดีเท่ากับ now ยังไม่หยิบ) กลับมาส่งใหม่ นับเป็นอีกครั้งใน `attempts` และใช้ขีดจำกัดเดิม (ครั้งแรก + retry 3 = 4 ครั้ง) ถ้า lease หมดตอนที่ลองครบ 4 ครั้งแล้วเป็น `FAILED` (`lastError = LEASE_EXPIRED`) โดยไม่ส่ง
+  3. บันทึกผลเฉพาะเมื่อ lease ยังเป็นของเรา (`WHERE status = 'SENDING' AND attempts = <ค่าตอนหยิบ>`) dispatcher ที่ช้าจน lease หมดและมีตัวอื่นหยิบไปแล้วจึงเขียนทับไม่ได้ และไม่นับในสรุปผล
+- **กันส่งซ้ำที่ผู้ให้บริการ (ตรวจจากเอกสารทางการ 15 ธ.ค. 2569):**
+  - LINE: `X-Line-Retry-Key` = `NotificationJob.id` (ต้องเป็น UUID, ใช้ได้ 24 ชม., key ซ้ำได้ 409 "The retry key is already accepted" ซึ่งเราถือว่าสำเร็จ) ที่มา: developers.line.biz/en/docs/messaging-api/retrying-api-request
+  - Resend: **มี** idempotency key จึงใช้ `Idempotency-Key` = `NotificationJob.id` (ยาว 1–256 ตัวอักษร, เก็บ 24 ชม.) ที่มา: resend.com/docs/dashboard/emails/idempotency-keys
+  - ทั้งสองเก็บ key 24 ชม. นานกว่ารอบ retry ทั้งหมด (5 + 15 + 45 นาที + lease) จึงครอบคลุมทุกการส่งใหม่ของงานเดียวกัน
+  - **ข้อจำกัดที่เหลือ:** Resend ตอบ 409 `invalid_idempotent_request` ถ้า key เดิมแต่ payload ต่าง เนื้อหาเราสร้างตอนส่งจากข้อมูลนัดล่าสุด ถ้านัดถูกแก้ระหว่างครั้งแรกกับครั้งที่ส่งใหม่ จะได้ 409 ซึ่งเราจัดเป็น FAILED (ไม่ส่งซ้ำ แต่ลูกค้าอาจไม่ได้ข้อความถ้าครั้งแรกไปไม่ถึง) และถ้าคำขอแรกไม่ถึง Resend เลย การส่งใหม่ก็เป็นการส่งครั้งแรกตามปกติ โหมด mock ไม่มี key กันซ้ำ แต่เป็นการเขียนลงฐานข้อมูลของเราเอง
+- **จำนวนงานต่อรอบ (ตรวจ vercel.com/docs/functions/configuring-functions/duration และ /limitations 15 ธ.ค. 2569):** Vercel Hobby ตั้ง duration ได้ค่าเริ่มต้น = ค่าสูงสุด = **300 วินาที** (Fluid compute เปิดเป็นค่าเริ่มต้น) เกินแล้วถูกตัดและได้ 504 `FUNCTION_INVOCATION_TIMEOUT`
+  - timeout ต่อการเรียกผู้ให้บริการ `SEND_TIMEOUT_MS = 10 วินาที` และ `DISPATCH_BATCH_LIMIT = 20` (เดิม 50) กรณีแย่สุด 20 × 10 = **200 วินาที** เหลือ 100 วินาทีสำหรับ cold start และ query ปกติ ~0.3 วินาที/งาน ≈ 6 วินาที/รอบ
+  - route ตั้ง `export const maxDuration = 300` ให้ชัด และ lease (5 นาที = 300 วินาที) ไม่สั้นกว่า maxDuration งานจึงไม่ถูกหยิบซ้ำขณะที่ function ตัวเดิมยังทำงานอยู่
+  - ปริมาณ: 20 งาน/รอบ × 4 รอบ/ชม. = 80 งาน/ชม. เกินพอสำหรับ Demo (ถ้าค้างมากก็ทยอยส่งรอบถัดไป)
+  - มีเทสต์ใน `dispatch-rules.test.ts` ว่า `DISPATCH_BATCH_LIMIT × SEND_TIMEOUT_MS ≤ 240 วินาที` และน้อยกว่า lease
+- **ทดสอบว่าเทสต์จับได้จริง:** เอาเงื่อนไขหยิบงาน lease หมดออก → ล้ม 2 ข้อ, เอา guard `attempts` ออก → ล้ม 1 ข้อ, เปลี่ยน `<` เป็น `<=` → ข้อขอบพอดีล้ม แล้วคืนโค้ดเดิม

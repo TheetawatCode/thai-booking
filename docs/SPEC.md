@@ -97,7 +97,7 @@ Booking       id, tenantId, resourceId, serviceId, customerId, options(json),
 BookingEvent  id, bookingId, type, fromStatus?, toStatus?, actor(CUSTOMER|STAFF|SYSTEM), at, meta
 NotificationJob id, tenantId, bookingId, channel(EMAIL|LINE), template, sendAt,
               status(PENDING|SENDING|SENT|FAILED|CANCELLED), attempts, lastError?,
-              idempotencyKey UNIQUE, sentAt?
+              idempotencyKey UNIQUE, sentAt?, lockedUntil?   -- lockedUntil = lease ของงานที่เป็น SENDING
 MockMessage   id, tenantId, bookingId, jobId, channel, template, to(ซ่อนบางส่วน), subject?, html?, text, createdAt
               -- ข้อความที่ "ส่ง" ในโหมด mock สำหรับกล่องข้อความจำลอง (token ในเนื้อหาถูกซ่อน)
 StaffUser     id, email, passwordHash, name
@@ -204,7 +204,9 @@ ALTER TABLE "Booking" ADD CONSTRAINT booking_no_overlap
 ### 9.2 Outbox + Dispatcher
 - ทุกเหตุการณ์จะสร้างแถว `NotificationJob` **ใน transaction เดียวกับการเปลี่ยนแปลงนัด**
 - `idempotencyKey = {bookingId}:{template}:{channel}:{startsAt ISO}` ถ้าเลื่อนนัด งานเตือนเดิมจะถูกเปลี่ยนเป็น `CANCELLED` แล้วสร้างงานใหม่ตามเวลาใหม่ ข้อความจึงไม่ซ้ำและไม่ส่งตามเวลาเก่า
-- `POST /api/jobs/dispatch` ต้องมี `Authorization: Bearer $CRON_SECRET` จะดึงงานที่ `sendAt <= now` ด้วย `FOR UPDATE SKIP LOCKED` ครั้งละไม่เกิน 50 งาน แล้วส่ง ถ้าล้มเหลวจะ retry แบบ backoff สูงสุด 3 ครั้ง (รอ 5, 15, 45 นาที รายละเอียดใน `docs/DECISIONS.md`)
+- `POST /api/jobs/dispatch` ต้องมี `Authorization: Bearer $CRON_SECRET` จะดึงงานที่ `sendAt <= now` ด้วย `FOR UPDATE SKIP LOCKED` ครั้งละไม่เกิน 20 งาน (ให้ส่งทันภายใน 300 วินาทีของ Vercel Hobby แม้ทุกงานรอจน timeout 10 วินาที) แล้วส่ง ถ้าล้มเหลวจะ retry แบบ backoff สูงสุด 3 ครั้ง (รอ 5, 15, 45 นาที รายละเอียดใน `docs/DECISIONS.md`)
+- **lease:** ตอนหยิบตั้ง `status = SENDING` และ `lockedUntil = now + 5 นาที` ถ้า dispatcher ตายกลางทาง รอบถัดไปจะหยิบงาน `SENDING` ที่ `lockedUntil < now` กลับมาส่งใหม่ (`attempts += 1` ใช้ขีดจำกัด retry เดิม ลองครบแล้วเป็น `FAILED`) และบันทึกผลได้เฉพาะ dispatcher ที่ยังถือ lease อยู่
+- **กันส่งซ้ำที่ผู้ให้บริการ:** LINE ส่ง `X-Line-Retry-Key` และ Resend ส่ง `Idempotency-Key` เป็น `NotificationJob.id` ทั้งคู่ (เก็บ 24 ชม.) การส่งใหม่หลัง lease หมดจึงไม่ทำให้ลูกค้าได้ข้อความซ้ำ
 - งาน LINE ส่งไปที่ `Booking.contactLineUserId` งานอีเมลส่งไปที่ `Booking.contactEmail` ถ้าไม่มีผู้รับตอนส่ง งานจะเป็น `CANCELLED` (`NO_RECIPIENT`)
 - งานเตือนที่ dispatcher มาหยิบช้ากว่ากำหนดเกิน 60 นาที (และนัดยังไม่เริ่ม) ยังส่งได้ แต่ถ้านัดเริ่มไปแล้วให้ `CANCELLED`
 

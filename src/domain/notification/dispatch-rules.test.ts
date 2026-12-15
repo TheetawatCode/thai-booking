@@ -53,7 +53,11 @@ describe("decideDispatch", () => {
 
   it("ข้อความแจ้งยกเลิกส่งได้แม้นัดจะเป็น CANCELLED และเลยเวลาเริ่มแล้ว", () => {
     expect(
-      decide({ template: "CANCELLED", bookingStatus: "CANCELLED", now: instantAt("2027-01-15", "09:00") }),
+      decide({
+        template: "CANCELLED",
+        bookingStatus: "CANCELLED",
+        now: instantAt("2027-01-15", "09:00"),
+      }),
     ).toEqual({ action: "SEND" });
   });
 

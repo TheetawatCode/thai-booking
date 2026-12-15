@@ -1,0 +1,393 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`เทมเพลต BOOKED > ตรงกับ snapshot 1`] = `
+{
+  "email": {
+    "html": "<!doctype html>
+<html lang="th">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>จองคิวสำเร็จ · ช่างเก้า บาร์เบอร์ แอนด์ ซาลอน</title></head>
+<body style="margin:0;padding:16px;font-family:sans-serif;font-size:16px;line-height:1.6">
+<h1 style="font-size:20px;margin:0 0 12px">จองคิวสำเร็จ</h1>
+<p style="margin:0 0 12px">สวัสดีคุณสมชาย ใจดี</p>
+<p style="margin:0 0 12px">การจองของคุณได้รับการยืนยันแล้ว</p>
+<table role="presentation" style="border-collapse:collapse;margin:0 0 16px">
+<tr><th scope="row" style="text-align:left;padding:4px 16px 4px 0;font-weight:600">ร้าน</th><td style="padding:4px 0">ช่างเก้า บาร์เบอร์ แอนด์ ซาลอน</td></tr>
+<tr><th scope="row" style="text-align:left;padding:4px 16px 4px 0;font-weight:600">บริการ</th><td style="padding:4px 0">ตัดผมชาย</td></tr>
+<tr><th scope="row" style="text-align:left;padding:4px 16px 4px 0;font-weight:600">ช่าง</th><td style="padding:4px 0">ช่างเอ</td></tr>
+<tr><th scope="row" style="text-align:left;padding:4px 16px 4px 0;font-weight:600">วันที่</th><td style="padding:4px 0">พฤ. 14 ม.ค. 2570</td></tr>
+<tr><th scope="row" style="text-align:left;padding:4px 16px 4px 0;font-weight:600">เวลา</th><td style="padding:4px 0">13:00–14:00 น.</td></tr>
+</table>
+<p style="margin:0 0 24px"><a href="https://demo.example.com/chang-kao/manage/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcd" style="display:inline-block;padding:12px 16px;min-height:44px;box-sizing:border-box">ดู เลื่อน หรือยกเลิกนัด</a></p>
+<p style="margin:0 0 8px;font-size:14px">หากปุ่มกดไม่ได้ ให้คัดลอกลิงก์นี้: https://demo.example.com/chang-kao/manage/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcd</p>
+<p style="margin:0;font-size:14px">ข้อความนี้มาจากเว็บไซต์สาธิต · ข้อมูลทั้งหมดเป็นข้อมูลสมมติ</p>
+</body>
+</html>",
+    "subject": "จองคิวสำเร็จ · ช่างเก้า บาร์เบอร์ แอนด์ ซาลอน",
+    "text": "สวัสดีคุณสมชาย ใจดี
+
+การจองของคุณได้รับการยืนยันแล้ว
+
+ร้าน: ช่างเก้า บาร์เบอร์ แอนด์ ซาลอน
+บริการ: ตัดผมชาย
+ช่าง: ช่างเอ
+วันที่: พฤ. 14 ม.ค. 2570
+เวลา: 13:00–14:00 น.
+
+ดู เลื่อน หรือยกเลิกนัด: https://demo.example.com/chang-kao/manage/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcd
+
+ข้อความนี้มาจากเว็บไซต์สาธิต · ข้อมูลทั้งหมดเป็นข้อมูลสมมติ",
+  },
+  "line": {
+    "text": "【จองคิวสำเร็จ】
+สวัสดีคุณสมชาย ใจดี
+การจองของคุณได้รับการยืนยันแล้ว
+
+ร้าน: ช่างเก้า บาร์เบอร์ แอนด์ ซาลอน
+บริการ: ตัดผมชาย
+ช่าง: ช่างเอ
+วันที่: พฤ. 14 ม.ค. 2570
+เวลา: 13:00–14:00 น.
+
+ดู เลื่อน หรือยกเลิกนัด: https://demo.example.com/chang-kao/manage/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcd
+
+ข้อความนี้มาจากเว็บไซต์สาธิต · ข้อมูลทั้งหมดเป็นข้อมูลสมมติ",
+  },
+}
+`;
+
+exports[`เทมเพลต CANCELLED > ตรงกับ snapshot 1`] = `
+{
+  "email": {
+    "html": "<!doctype html>
+<html lang="th">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ยกเลิกนัดแล้ว · ช่างเก้า บาร์เบอร์ แอนด์ ซาลอน</title></head>
+<body style="margin:0;padding:16px;font-family:sans-serif;font-size:16px;line-height:1.6">
+<h1 style="font-size:20px;margin:0 0 12px">ยกเลิกนัดแล้ว</h1>
+<p style="margin:0 0 12px">สวัสดีคุณสมชาย ใจดี</p>
+<p style="margin:0 0 12px">นัดด้านล่างถูกยกเลิกแล้ว หากต้องการจองใหม่ กรุณาจองผ่านหน้าร้านอีกครั้ง</p>
+<table role="presentation" style="border-collapse:collapse;margin:0 0 16px">
+<tr><th scope="row" style="text-align:left;padding:4px 16px 4px 0;font-weight:600">ร้าน</th><td style="padding:4px 0">ช่างเก้า บาร์เบอร์ แอนด์ ซาลอน</td></tr>
+<tr><th scope="row" style="text-align:left;padding:4px 16px 4px 0;font-weight:600">บริการ</th><td style="padding:4px 0">ตัดผมชาย</td></tr>
+<tr><th scope="row" style="text-align:left;padding:4px 16px 4px 0;font-weight:600">ช่าง</th><td style="padding:4px 0">ช่างเอ</td></tr>
+<tr><th scope="row" style="text-align:left;padding:4px 16px 4px 0;font-weight:600">วันที่</th><td style="padding:4px 0">พฤ. 14 ม.ค. 2570</td></tr>
+<tr><th scope="row" style="text-align:left;padding:4px 16px 4px 0;font-weight:600">เวลา</th><td style="padding:4px 0">13:00–14:00 น.</td></tr>
+</table>
+<p style="margin:0 0 24px"><a href="https://demo.example.com/chang-kao/manage/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcd" style="display:inline-block;padding:12px 16px;min-height:44px;box-sizing:border-box">ดูรายละเอียดนัด</a></p>
+<p style="margin:0 0 8px;font-size:14px">หากปุ่มกดไม่ได้ ให้คัดลอกลิงก์นี้: https://demo.example.com/chang-kao/manage/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcd</p>
+<p style="margin:0;font-size:14px">ข้อความนี้มาจากเว็บไซต์สาธิต · ข้อมูลทั้งหมดเป็นข้อมูลสมมติ</p>
+</body>
+</html>",
+    "subject": "ยกเลิกนัดแล้ว · ช่างเก้า บาร์เบอร์ แอนด์ ซาลอน",
+    "text": "สวัสดีคุณสมชาย ใจดี
+
+นัดด้านล่างถูกยกเลิกแล้ว หากต้องการจองใหม่ กรุณาจองผ่านหน้าร้านอีกครั้ง
+
+ร้าน: ช่างเก้า บาร์เบอร์ แอนด์ ซาลอน
+บริการ: ตัดผมชาย
+ช่าง: ช่างเอ
+วันที่: พฤ. 14 ม.ค. 2570
+เวลา: 13:00–14:00 น.
+
+ดูรายละเอียดนัด: https://demo.example.com/chang-kao/manage/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcd
+
+ข้อความนี้มาจากเว็บไซต์สาธิต · ข้อมูลทั้งหมดเป็นข้อมูลสมมติ",
+  },
+  "line": {
+    "text": "【ยกเลิกนัดแล้ว】
+สวัสดีคุณสมชาย ใจดี
+นัดด้านล่างถูกยกเลิกแล้ว หากต้องการจองใหม่ กรุณาจองผ่านหน้าร้านอีกครั้ง
+
+ร้าน: ช่างเก้า บาร์เบอร์ แอนด์ ซาลอน
+บริการ: ตัดผมชาย
+ช่าง: ช่างเอ
+วันที่: พฤ. 14 ม.ค. 2570
+เวลา: 13:00–14:00 น.
+
+ดูรายละเอียดนัด: https://demo.example.com/chang-kao/manage/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcd
+
+ข้อความนี้มาจากเว็บไซต์สาธิต · ข้อมูลทั้งหมดเป็นข้อมูลสมมติ",
+  },
+}
+`;
+
+exports[`เทมเพลต CONFIRMED > ตรงกับ snapshot 1`] = `
+{
+  "email": {
+    "html": "<!doctype html>
+<html lang="th">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ร้านยืนยันนัดแล้ว · ช่างเก้า บาร์เบอร์ แอนด์ ซาลอน</title></head>
+<body style="margin:0;padding:16px;font-family:sans-serif;font-size:16px;line-height:1.6">
+<h1 style="font-size:20px;margin:0 0 12px">ร้านยืนยันนัดแล้ว</h1>
+<p style="margin:0 0 12px">สวัสดีคุณสมชาย ใจดี</p>
+<p style="margin:0 0 12px">ร้านยืนยันนัดของคุณเรียบร้อยแล้ว</p>
+<table role="presentation" style="border-collapse:collapse;margin:0 0 16px">
+<tr><th scope="row" style="text-align:left;padding:4px 16px 4px 0;font-weight:600">ร้าน</th><td style="padding:4px 0">ช่างเก้า บาร์เบอร์ แอนด์ ซาลอน</td></tr>
+<tr><th scope="row" style="text-align:left;padding:4px 16px 4px 0;font-weight:600">บริการ</th><td style="padding:4px 0">ตัดผมชาย</td></tr>
+<tr><th scope="row" style="text-align:left;padding:4px 16px 4px 0;font-weight:600">ช่าง</th><td style="padding:4px 0">ช่างเอ</td></tr>
+<tr><th scope="row" style="text-align:left;padding:4px 16px 4px 0;font-weight:600">วันที่</th><td style="padding:4px 0">พฤ. 14 ม.ค. 2570</td></tr>
+<tr><th scope="row" style="text-align:left;padding:4px 16px 4px 0;font-weight:600">เวลา</th><td style="padding:4px 0">13:00–14:00 น.</td></tr>
+</table>
+<p style="margin:0 0 24px"><a href="https://demo.example.com/chang-kao/manage/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcd" style="display:inline-block;padding:12px 16px;min-height:44px;box-sizing:border-box">ดู เลื่อน หรือยกเลิกนัด</a></p>
+<p style="margin:0 0 8px;font-size:14px">หากปุ่มกดไม่ได้ ให้คัดลอกลิงก์นี้: https://demo.example.com/chang-kao/manage/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcd</p>
+<p style="margin:0;font-size:14px">ข้อความนี้มาจากเว็บไซต์สาธิต · ข้อมูลทั้งหมดเป็นข้อมูลสมมติ</p>
+</body>
+</html>",
+    "subject": "ร้านยืนยันนัดแล้ว · ช่างเก้า บาร์เบอร์ แอนด์ ซาลอน",
+    "text": "สวัสดีคุณสมชาย ใจดี
+
+ร้านยืนยันนัดของคุณเรียบร้อยแล้ว
+
+ร้าน: ช่างเก้า บาร์เบอร์ แอนด์ ซาลอน
+บริการ: ตัดผมชาย
+ช่าง: ช่างเอ
+วันที่: พฤ. 14 ม.ค. 2570
+เวลา: 13:00–14:00 น.
+
+ดู เลื่อน หรือยกเลิกนัด: https://demo.example.com/chang-kao/manage/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcd
+
+ข้อความนี้มาจากเว็บไซต์สาธิต · ข้อมูลทั้งหมดเป็นข้อมูลสมมติ",
+  },
+  "line": {
+    "text": "【ร้านยืนยันนัดแล้ว】
+สวัสดีคุณสมชาย ใจดี
+ร้านยืนยันนัดของคุณเรียบร้อยแล้ว
+
+ร้าน: ช่างเก้า บาร์เบอร์ แอนด์ ซาลอน
+บริการ: ตัดผมชาย
+ช่าง: ช่างเอ
+วันที่: พฤ. 14 ม.ค. 2570
+เวลา: 13:00–14:00 น.
+
+ดู เลื่อน หรือยกเลิกนัด: https://demo.example.com/chang-kao/manage/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcd
+
+ข้อความนี้มาจากเว็บไซต์สาธิต · ข้อมูลทั้งหมดเป็นข้อมูลสมมติ",
+  },
+}
+`;
+
+exports[`เทมเพลต REMINDER_2H > ตรงกับ snapshot 1`] = `
+{
+  "email": {
+    "html": "<!doctype html>
+<html lang="th">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>อีก 2 ชั่วโมงถึงเวลานัด · ช่างเก้า บาร์เบอร์ แอนด์ ซาลอน</title></head>
+<body style="margin:0;padding:16px;font-family:sans-serif;font-size:16px;line-height:1.6">
+<h1 style="font-size:20px;margin:0 0 12px">อีก 2 ชั่วโมงถึงเวลานัด</h1>
+<p style="margin:0 0 12px">สวัสดีคุณสมชาย ใจดี</p>
+<p style="margin:0 0 12px">อีก 2 ชั่วโมงจะถึงเวลานัดของคุณ</p>
+<table role="presentation" style="border-collapse:collapse;margin:0 0 16px">
+<tr><th scope="row" style="text-align:left;padding:4px 16px 4px 0;font-weight:600">ร้าน</th><td style="padding:4px 0">ช่างเก้า บาร์เบอร์ แอนด์ ซาลอน</td></tr>
+<tr><th scope="row" style="text-align:left;padding:4px 16px 4px 0;font-weight:600">บริการ</th><td style="padding:4px 0">ตัดผมชาย</td></tr>
+<tr><th scope="row" style="text-align:left;padding:4px 16px 4px 0;font-weight:600">ช่าง</th><td style="padding:4px 0">ช่างเอ</td></tr>
+<tr><th scope="row" style="text-align:left;padding:4px 16px 4px 0;font-weight:600">วันที่</th><td style="padding:4px 0">พฤ. 14 ม.ค. 2570</td></tr>
+<tr><th scope="row" style="text-align:left;padding:4px 16px 4px 0;font-weight:600">เวลา</th><td style="padding:4px 0">13:00–14:00 น.</td></tr>
+</table>
+<p style="margin:0 0 24px"><a href="https://demo.example.com/chang-kao/manage/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcd" style="display:inline-block;padding:12px 16px;min-height:44px;box-sizing:border-box">ดูรายละเอียดนัด</a></p>
+<p style="margin:0 0 8px;font-size:14px">หากปุ่มกดไม่ได้ ให้คัดลอกลิงก์นี้: https://demo.example.com/chang-kao/manage/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcd</p>
+<p style="margin:0;font-size:14px">ข้อความนี้มาจากเว็บไซต์สาธิต · ข้อมูลทั้งหมดเป็นข้อมูลสมมติ</p>
+</body>
+</html>",
+    "subject": "อีก 2 ชั่วโมงถึงเวลานัด · ช่างเก้า บาร์เบอร์ แอนด์ ซาลอน",
+    "text": "สวัสดีคุณสมชาย ใจดี
+
+อีก 2 ชั่วโมงจะถึงเวลานัดของคุณ
+
+ร้าน: ช่างเก้า บาร์เบอร์ แอนด์ ซาลอน
+บริการ: ตัดผมชาย
+ช่าง: ช่างเอ
+วันที่: พฤ. 14 ม.ค. 2570
+เวลา: 13:00–14:00 น.
+
+ดูรายละเอียดนัด: https://demo.example.com/chang-kao/manage/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcd
+
+ข้อความนี้มาจากเว็บไซต์สาธิต · ข้อมูลทั้งหมดเป็นข้อมูลสมมติ",
+  },
+  "line": {
+    "text": "【อีก 2 ชั่วโมงถึงเวลานัด】
+สวัสดีคุณสมชาย ใจดี
+อีก 2 ชั่วโมงจะถึงเวลานัดของคุณ
+
+ร้าน: ช่างเก้า บาร์เบอร์ แอนด์ ซาลอน
+บริการ: ตัดผมชาย
+ช่าง: ช่างเอ
+วันที่: พฤ. 14 ม.ค. 2570
+เวลา: 13:00–14:00 น.
+
+ดูรายละเอียดนัด: https://demo.example.com/chang-kao/manage/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcd
+
+ข้อความนี้มาจากเว็บไซต์สาธิต · ข้อมูลทั้งหมดเป็นข้อมูลสมมติ",
+  },
+}
+`;
+
+exports[`เทมเพลต REMINDER_24H > ตรงกับ snapshot 1`] = `
+{
+  "email": {
+    "html": "<!doctype html>
+<html lang="th">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>เตือนนัดพรุ่งนี้ · ช่างเก้า บาร์เบอร์ แอนด์ ซาลอน</title></head>
+<body style="margin:0;padding:16px;font-family:sans-serif;font-size:16px;line-height:1.6">
+<h1 style="font-size:20px;margin:0 0 12px">เตือนนัดพรุ่งนี้</h1>
+<p style="margin:0 0 12px">สวัสดีคุณสมชาย ใจดี</p>
+<p style="margin:0 0 12px">อีก 24 ชั่วโมงจะถึงเวลานัดของคุณ</p>
+<table role="presentation" style="border-collapse:collapse;margin:0 0 16px">
+<tr><th scope="row" style="text-align:left;padding:4px 16px 4px 0;font-weight:600">ร้าน</th><td style="padding:4px 0">ช่างเก้า บาร์เบอร์ แอนด์ ซาลอน</td></tr>
+<tr><th scope="row" style="text-align:left;padding:4px 16px 4px 0;font-weight:600">บริการ</th><td style="padding:4px 0">ตัดผมชาย</td></tr>
+<tr><th scope="row" style="text-align:left;padding:4px 16px 4px 0;font-weight:600">ช่าง</th><td style="padding:4px 0">ช่างเอ</td></tr>
+<tr><th scope="row" style="text-align:left;padding:4px 16px 4px 0;font-weight:600">วันที่</th><td style="padding:4px 0">พฤ. 14 ม.ค. 2570</td></tr>
+<tr><th scope="row" style="text-align:left;padding:4px 16px 4px 0;font-weight:600">เวลา</th><td style="padding:4px 0">13:00–14:00 น.</td></tr>
+</table>
+<p style="margin:0 0 24px"><a href="https://demo.example.com/chang-kao/manage/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcd" style="display:inline-block;padding:12px 16px;min-height:44px;box-sizing:border-box">ดู เลื่อน หรือยกเลิกนัด</a></p>
+<p style="margin:0 0 8px;font-size:14px">หากปุ่มกดไม่ได้ ให้คัดลอกลิงก์นี้: https://demo.example.com/chang-kao/manage/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcd</p>
+<p style="margin:0;font-size:14px">ข้อความนี้มาจากเว็บไซต์สาธิต · ข้อมูลทั้งหมดเป็นข้อมูลสมมติ</p>
+</body>
+</html>",
+    "subject": "เตือนนัดพรุ่งนี้ · ช่างเก้า บาร์เบอร์ แอนด์ ซาลอน",
+    "text": "สวัสดีคุณสมชาย ใจดี
+
+อีก 24 ชั่วโมงจะถึงเวลานัดของคุณ
+
+ร้าน: ช่างเก้า บาร์เบอร์ แอนด์ ซาลอน
+บริการ: ตัดผมชาย
+ช่าง: ช่างเอ
+วันที่: พฤ. 14 ม.ค. 2570
+เวลา: 13:00–14:00 น.
+
+ดู เลื่อน หรือยกเลิกนัด: https://demo.example.com/chang-kao/manage/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcd
+
+ข้อความนี้มาจากเว็บไซต์สาธิต · ข้อมูลทั้งหมดเป็นข้อมูลสมมติ",
+  },
+  "line": {
+    "text": "【เตือนนัดพรุ่งนี้】
+สวัสดีคุณสมชาย ใจดี
+อีก 24 ชั่วโมงจะถึงเวลานัดของคุณ
+
+ร้าน: ช่างเก้า บาร์เบอร์ แอนด์ ซาลอน
+บริการ: ตัดผมชาย
+ช่าง: ช่างเอ
+วันที่: พฤ. 14 ม.ค. 2570
+เวลา: 13:00–14:00 น.
+
+ดู เลื่อน หรือยกเลิกนัด: https://demo.example.com/chang-kao/manage/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcd
+
+ข้อความนี้มาจากเว็บไซต์สาธิต · ข้อมูลทั้งหมดเป็นข้อมูลสมมติ",
+  },
+}
+`;
+
+exports[`เทมเพลต REQUESTED > ตรงกับ snapshot 1`] = `
+{
+  "email": {
+    "html": "<!doctype html>
+<html lang="th">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ได้รับคำขอจองคิวแล้ว · ช่างเก้า บาร์เบอร์ แอนด์ ซาลอน</title></head>
+<body style="margin:0;padding:16px;font-family:sans-serif;font-size:16px;line-height:1.6">
+<h1 style="font-size:20px;margin:0 0 12px">ได้รับคำขอจองคิวแล้ว</h1>
+<p style="margin:0 0 12px">สวัสดีคุณสมชาย ใจดี</p>
+<p style="margin:0 0 12px">ร้านได้รับคำขอของคุณแล้ว และจะแจ้งอีกครั้งเมื่อร้านยืนยันนัด</p>
+<table role="presentation" style="border-collapse:collapse;margin:0 0 16px">
+<tr><th scope="row" style="text-align:left;padding:4px 16px 4px 0;font-weight:600">ร้าน</th><td style="padding:4px 0">ช่างเก้า บาร์เบอร์ แอนด์ ซาลอน</td></tr>
+<tr><th scope="row" style="text-align:left;padding:4px 16px 4px 0;font-weight:600">บริการ</th><td style="padding:4px 0">ตัดผมชาย</td></tr>
+<tr><th scope="row" style="text-align:left;padding:4px 16px 4px 0;font-weight:600">ช่าง</th><td style="padding:4px 0">ช่างเอ</td></tr>
+<tr><th scope="row" style="text-align:left;padding:4px 16px 4px 0;font-weight:600">วันที่</th><td style="padding:4px 0">พฤ. 14 ม.ค. 2570</td></tr>
+<tr><th scope="row" style="text-align:left;padding:4px 16px 4px 0;font-weight:600">เวลา</th><td style="padding:4px 0">13:00–14:00 น.</td></tr>
+</table>
+<p style="margin:0 0 24px"><a href="https://demo.example.com/chang-kao/manage/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcd" style="display:inline-block;padding:12px 16px;min-height:44px;box-sizing:border-box">ดู เลื่อน หรือยกเลิกนัด</a></p>
+<p style="margin:0 0 8px;font-size:14px">หากปุ่มกดไม่ได้ ให้คัดลอกลิงก์นี้: https://demo.example.com/chang-kao/manage/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcd</p>
+<p style="margin:0;font-size:14px">ข้อความนี้มาจากเว็บไซต์สาธิต · ข้อมูลทั้งหมดเป็นข้อมูลสมมติ</p>
+</body>
+</html>",
+    "subject": "ได้รับคำขอจองคิวแล้ว · ช่างเก้า บาร์เบอร์ แอนด์ ซาลอน",
+    "text": "สวัสดีคุณสมชาย ใจดี
+
+ร้านได้รับคำขอของคุณแล้ว และจะแจ้งอีกครั้งเมื่อร้านยืนยันนัด
+
+ร้าน: ช่างเก้า บาร์เบอร์ แอนด์ ซาลอน
+บริการ: ตัดผมชาย
+ช่าง: ช่างเอ
+วันที่: พฤ. 14 ม.ค. 2570
+เวลา: 13:00–14:00 น.
+
+ดู เลื่อน หรือยกเลิกนัด: https://demo.example.com/chang-kao/manage/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcd
+
+ข้อความนี้มาจากเว็บไซต์สาธิต · ข้อมูลทั้งหมดเป็นข้อมูลสมมติ",
+  },
+  "line": {
+    "text": "【ได้รับคำขอจองคิวแล้ว】
+สวัสดีคุณสมชาย ใจดี
+ร้านได้รับคำขอของคุณแล้ว และจะแจ้งอีกครั้งเมื่อร้านยืนยันนัด
+
+ร้าน: ช่างเก้า บาร์เบอร์ แอนด์ ซาลอน
+บริการ: ตัดผมชาย
+ช่าง: ช่างเอ
+วันที่: พฤ. 14 ม.ค. 2570
+เวลา: 13:00–14:00 น.
+
+ดู เลื่อน หรือยกเลิกนัด: https://demo.example.com/chang-kao/manage/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcd
+
+ข้อความนี้มาจากเว็บไซต์สาธิต · ข้อมูลทั้งหมดเป็นข้อมูลสมมติ",
+  },
+}
+`;
+
+exports[`เทมเพลต RESCHEDULED > ตรงกับ snapshot 1`] = `
+{
+  "email": {
+    "html": "<!doctype html>
+<html lang="th">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>เลื่อนนัดเรียบร้อยแล้ว · ช่างเก้า บาร์เบอร์ แอนด์ ซาลอน</title></head>
+<body style="margin:0;padding:16px;font-family:sans-serif;font-size:16px;line-height:1.6">
+<h1 style="font-size:20px;margin:0 0 12px">เลื่อนนัดเรียบร้อยแล้ว</h1>
+<p style="margin:0 0 12px">สวัสดีคุณสมชาย ใจดี</p>
+<p style="margin:0 0 12px">นัดของคุณถูกเลื่อนเป็นเวลาใหม่ตามรายละเอียดด้านล่าง</p>
+<table role="presentation" style="border-collapse:collapse;margin:0 0 16px">
+<tr><th scope="row" style="text-align:left;padding:4px 16px 4px 0;font-weight:600">ร้าน</th><td style="padding:4px 0">ช่างเก้า บาร์เบอร์ แอนด์ ซาลอน</td></tr>
+<tr><th scope="row" style="text-align:left;padding:4px 16px 4px 0;font-weight:600">บริการ</th><td style="padding:4px 0">ตัดผมชาย</td></tr>
+<tr><th scope="row" style="text-align:left;padding:4px 16px 4px 0;font-weight:600">ช่าง</th><td style="padding:4px 0">ช่างเอ</td></tr>
+<tr><th scope="row" style="text-align:left;padding:4px 16px 4px 0;font-weight:600">วันที่</th><td style="padding:4px 0">พฤ. 14 ม.ค. 2570</td></tr>
+<tr><th scope="row" style="text-align:left;padding:4px 16px 4px 0;font-weight:600">เวลา</th><td style="padding:4px 0">13:00–14:00 น.</td></tr>
+</table>
+<p style="margin:0 0 24px"><a href="https://demo.example.com/chang-kao/manage/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcd" style="display:inline-block;padding:12px 16px;min-height:44px;box-sizing:border-box">ดู เลื่อน หรือยกเลิกนัด</a></p>
+<p style="margin:0 0 8px;font-size:14px">หากปุ่มกดไม่ได้ ให้คัดลอกลิงก์นี้: https://demo.example.com/chang-kao/manage/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcd</p>
+<p style="margin:0;font-size:14px">ข้อความนี้มาจากเว็บไซต์สาธิต · ข้อมูลทั้งหมดเป็นข้อมูลสมมติ</p>
+</body>
+</html>",
+    "subject": "เลื่อนนัดเรียบร้อยแล้ว · ช่างเก้า บาร์เบอร์ แอนด์ ซาลอน",
+    "text": "สวัสดีคุณสมชาย ใจดี
+
+นัดของคุณถูกเลื่อนเป็นเวลาใหม่ตามรายละเอียดด้านล่าง
+
+ร้าน: ช่างเก้า บาร์เบอร์ แอนด์ ซาลอน
+บริการ: ตัดผมชาย
+ช่าง: ช่างเอ
+วันที่: พฤ. 14 ม.ค. 2570
+เวลา: 13:00–14:00 น.
+
+ดู เลื่อน หรือยกเลิกนัด: https://demo.example.com/chang-kao/manage/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcd
+
+ข้อความนี้มาจากเว็บไซต์สาธิต · ข้อมูลทั้งหมดเป็นข้อมูลสมมติ",
+  },
+  "line": {
+    "text": "【เลื่อนนัดเรียบร้อยแล้ว】
+สวัสดีคุณสมชาย ใจดี
+นัดของคุณถูกเลื่อนเป็นเวลาใหม่ตามรายละเอียดด้านล่าง
+
+ร้าน: ช่างเก้า บาร์เบอร์ แอนด์ ซาลอน
+บริการ: ตัดผมชาย
+ช่าง: ช่างเอ
+วันที่: พฤ. 14 ม.ค. 2570
+เวลา: 13:00–14:00 น.
+
+ดู เลื่อน หรือยกเลิกนัด: https://demo.example.com/chang-kao/manage/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcd
+
+ข้อความนี้มาจากเว็บไซต์สาธิต · ข้อมูลทั้งหมดเป็นข้อมูลสมมติ",
+  },
+}
+`;

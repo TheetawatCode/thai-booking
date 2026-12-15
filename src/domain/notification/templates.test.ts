@@ -4,7 +4,8 @@ import { instantAt } from "../time";
 import { NOTIFICATION_TEMPLATES } from "./plan";
 import { renderEmail, renderLine, type MessageData } from "./templates";
 
-const MANAGE_URL = "https://demo.example.com/chang-kao/manage/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcd";
+const MANAGE_URL =
+  "https://demo.example.com/chang-kao/manage/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcd";
 
 const data: MessageData = {
   template: "BOOKED",
@@ -58,7 +59,9 @@ describe("ความปลอดภัยของเนื้อหา", () =
   it("escape ชื่อที่ผู้จองกรอกในอีเมล HTML", () => {
     const email = renderEmail({ ...data, contactName: `<script>alert("x")</script> & 'คุณ'` });
     expect(email.html).not.toContain("<script>");
-    expect(email.html).toContain("&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; &amp; &#39;คุณ&#39;");
+    expect(email.html).toContain(
+      "&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; &amp; &#39;คุณ&#39;",
+    );
     // ข้อความล้วนไม่ต้อง escape
     expect(email.text).toContain(`<script>alert("x")</script>`);
   });

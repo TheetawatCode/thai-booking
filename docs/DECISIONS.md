@@ -188,3 +188,30 @@
 - **สาเหตุ:** Next คอมไพล์ `src/instrumentation.ts` ทั้งสำหรับ Node.js และ Edge runtime เงื่อนไขเดิมเขียนเป็น early return ด้วย `process.env["NEXT_RUNTIME"]` ซึ่ง bundler ตัดโค้ดทิ้งไม่ได้ bundle ของ Edge จึงยังมี `process.exit` และ Turbopack เตือนว่า "A Node.js API is used (process.exit) which is not supported in the Edge Runtime" (บรรทัด "Ecmascript file had an error" คือหัวสรุปของคำเตือนนี้ build ยังสำเร็จ exit 0 และตอนรันจริงไม่เคยเรียกฝั่ง Edge)
 - **แก้:** ใช้แบบที่ Next แนะนำ `if (process.env.NEXT_RUNTIME === "nodejs") await import("./instrumentation-node")` โค้ดตรวจ env และ `process.exit` อยู่ใน `src/instrumentation-node.ts` ที่โหลดเฉพาะ Node.js
 - **ตรวจแล้ว (production build: `next build` แล้ว `next start`):** build ไม่มีคำเตือน, JS ใน `.next/server/edge` ไม่มี `process.exit` หรือโค้ดตรวจ env, secret ว่าง → exit 1, secret 31 ไบต์ → exit 1 (ทั้งสองกรณีพิมพ์ชื่อตัวแปรและวิธีแก้ ไม่พิมพ์ค่า), secret ถูกต้อง → หน้าแรก HTTP 200
+
+## 2569-12-15 · การผูก LINE หลักเป็นการจองผ่าน LIFF และเพิ่ม M7b
+- **เดิม:** ผูกผ่าน webhook ตอนเพิ่มเพื่อน + โค้ด 6 หลัก (M8 ถ้ามีเวลา) ลูกค้าต้องสลับไปมาระหว่างเว็บกับ LINE และนัดส่วนใหญ่จะไม่ได้ผูก งานเตือน LINE จึงจบที่ `NO_RECIPIENT`
+- **ทางเลือก:** คงแบบเดิม / จองผ่าน LIFF ที่เปิดจาก rich menu ของ OA / ใช้ LINE Login บนเว็บปกติ
+- **เลือก:** จองผ่าน LIFF เป็นช่องทางหลัก (ได้ userId ตอนจอง พร้อม add friend option) หน้าเว็บปกติยังจองได้และผูกทีหลังได้ ย้ายงานนี้จาก M8 ไป milestone ใหม่ **M7b · LINE จริง** ต่อจาก M7 เพราะต้องมี URL สาธารณะสำหรับ LIFF/webhook ก่อน และไม่ปนกับงานร้านรอบ 2
+- **เหตุผล:** LIFF ใช้ stepper เดิมทั้งหมด ไม่ต้องทำ UI ใหม่ ลูกค้าที่จองใน LINE ผูกโดยไม่ต้องทำอะไรเพิ่ม และ "นัดของฉัน" ใช้ reply ซึ่งไม่ใช้โควตา push 300 ข้อความ/เดือน
+- **ข้อเท็จจริงที่ตรวจแล้ว (developers.line.biz, 15 ธ.ค. 2569):**
+  - userId ต่างกันในแต่ละ provider แต่เหมือนกันทุก channel ใน provider เดียวกัน → LINE Login channel ของ LIFF ต้องอยู่ provider เดียวกับ Messaging API channel (docs/messaging-api/getting-user-ids)
+  - ส่งข้อมูลผู้ใช้ไปเซิร์ฟเวอร์ให้ใช้ ID token จาก `liff.getIDToken()` ไม่ใช่ `liff.getDecodedIDToken()` และตรวจที่เซิร์ฟเวอร์ (เลือกใช้ `POST /oauth2/v2.1/verify` เพราะง่ายที่สุด ได้ `sub` เป็น userId) ต้องเลือก scope `openid` (docs/liff/developing-liff-apps, docs/line-login/verify-id-token)
+  - add friend option ใช้ `bot_prompt` = `normal` (ตัวเลือกเพิ่มเพื่อนในหน้าขอความยินยอม) หรือ `aggressive` (เปิดหน้าใหม่หลังขอความยินยอม) เลือก `normal` เพราะรบกวนน้อยกว่า ตรวจสถานะด้วย `liff.getFriendship()` (ต้องมี scope `profile`) (docs/line-login/link-a-bot)
+  - follow event มี reply token, reply token ใช้ได้ครั้งเดียว (เอกสารอ้างอิงระบุว่าควรใช้ภายใน 1 นาที แต่ส่วนนี้อ่านได้จากสรุป ไม่ใช่ข้อความเต็ม ให้ตรวจซ้ำใน M7b)
+- **ยังไม่ยืนยัน ต้องตรวจใน M7b:** URI action ของ rich menu รับ `https://liff.line.me/{liffId}` ได้ (หน้าเอกสาร rich menu แสดงแค่ https URL ทั่วไป และหน้าอ้างอิงส่วน URI action อ่านไม่ถึง)
+- **เงื่อนไข Reply API ใหม่ของ LINE ประเทศไทย** (lineforbusiness.com/th/news/20261030-WJF ลงวันที่ 9 พ.ย. 2569): ตั้งแต่ 1 ก.พ. 2570 ใช้ Reply API ฟรี 25,000 ข้อความ/เดือน **หลังลงทะเบียน** ตามขั้นตอนของ LINE (ลิงก์ลงทะเบียน "โปรดติดตามประกาศครั้งถัดไป") เกินนั้นแพลน Unlimited 5,000 บาท/เดือน นับต่อผู้รับ (ในกลุ่มนับตามจำนวนคนในกลุ่ม) Auto-response ใน LINE OA Manager ไม่ได้รับผลกระทบ ปริมาณของ Demo ต่ำกว่า 25,000 มาก จึงไม่มีค่าใช้จ่าย แต่ **ต้องลงทะเบียน** (ใส่เป็นเงื่อนไขก่อนเริ่ม M7b) ถ้าสุดท้ายลงทะเบียนไม่ได้หรือมีค่าใช้จ่าย ต้องถามเจ้าของโปรเจกต์ก่อน
+- **ข้อความยืนยันตอนผูกทีหลัง:** M4 สร้างงาน LINE ทันทีเฉพาะเมื่อผูกแล้ว ส่วนที่ถูก `CANCELLED` ด้วย `NO_RECIPIENT` คืองานเตือนที่ถึงเวลาแล้วแต่ยังไม่ผูก ดังนั้นตอนผูก M7b จะ (1) สร้างข้อความยืนยันตามสถานะปัจจุบันใหม่ 1 ข้อความ (2) คืนงานเตือน LINE ที่ `NO_RECIPIENT` และยังไม่ถึงเวลาให้เป็น PENDING เลือกแบบนี้แทนการแก้ M4 ให้สร้างงาน LINE ทันทีเสมอ เพราะจะได้ข้อความยืนยันเดียวตามสถานะล่าสุด แทนที่จะได้ทั้ง "จองสำเร็จ" และ "เลื่อนนัด" ย้อนหลังพร้อมกัน
+- **Demo ใช้ OA เดียวทุกร้าน:** แต่ละร้านมี OA ของตัวเองต้องเก็บ channel secret/token ต่อร้านและ LIFF ต่อร้าน เกินขอบเขต v1 จดไว้เป็นงานต่อยอด
+
+## 2569-12-15 · ช่องทางตามเบอร์โทร (LINE notification messages, SMS) เป็น mock เท่านั้น
+- **ทางเลือก:** ทำ live เลย / ทำ adapter แบบ mock ไว้ก่อน / ไม่ทำ
+- **เลือก:** adapter `LINE_NOTIFICATION` และ `SMS` แบบ mock ใน M7b ใช้เป็นช่องทางสำรองของการเตือน 2 ชม. สำหรับนัดที่ไม่ได้ผูก LINE
+- **เหตุผลที่ไม่ทำ live:**
+  - LINE notification messages (ตรวจ developers.line.biz/en/docs/partner-docs/line-notification-messages/overview และ technical-specs, 15 ธ.ค. 2569): ใช้ได้ในไทย แต่ **ต้องเป็นนิติบุคคลที่ยื่นขอผ่านฝ่ายขายหรือ Sales partner ของ LINE** เอกสารไม่ได้ระบุว่าแค่ Verified Account ก็พอ (ที่บันทึกไว้ในคำขอว่า "ต้องเป็น Verified Account" ยังหาไม่เจอในเอกสารทางการ) แบบ flexible ต้องผ่าน UX review, ห้ามใช้เพื่อโฆษณา, ผู้รับต้องยินยอมในแอป LINE, คิดเงินต่อข้อความที่ส่งถึงจริง ไม่ระบุว่านับรวมโควตาปกติหรือไม่ งาน Portfolio ส่วนตัวจึงน่าจะขอใช้จริงไม่ได้
+  - SMS มีค่าใช้จ่ายต่อข้อความ (CLAUDE.md: เรื่องที่มีค่าใช้จ่ายต้องถามก่อน)
+- **ผลต่อโมเดลข้อมูล (M7b):** เพิ่มค่า `LINE_NOTIFICATION`, `SMS` ใน enum `NotificationChannel` และผู้รับคือ `Booking.contactPhone` (ซ่อนบางส่วนใน `MockMessage`)
+
+## 2569-12-15 · PDPA ในฟอร์มจอง (M5) และงาน FAILED ในหลังบ้าน (M6)
+- **PDPA:** ฟอร์มจองเก็บชื่อ เบอร์ อีเมล (และ LINE userId เมื่อจองผ่าน LIFF) ซึ่งเป็นข้อมูลส่วนบุคคลตาม พ.ร.บ. คุ้มครองข้อมูลส่วนบุคคล พ.ศ. 2562 แม้เป็นเว็บสาธิตก็มีคนจริงกรอกได้ จึงเพิ่มข้อความแจ้งใต้ฟอร์มและหน้า `/privacy` ใน M5 ข้อความต้องย้ำว่าเป็นเว็บสาธิตและไม่ควรใส่ข้อมูลจริง เลือกเป็นข้อความแจ้ง (notice) ไม่ใช่ checkbox ขอความยินยอม เพราะการใช้ข้อมูลเพื่อจัดการนัดและแจ้งเตือนนัดเป็นส่วนหนึ่งของบริการที่ลูกค้าขอ เนื้อหาของหน้า `/privacy` ไม่ใช่คำแนะนำทางกฎหมาย ถ้าจะนำไปใช้กับร้านจริงต้องให้ผู้เชี่ยวชาญตรวจ
+- **งาน FAILED:** หลัง M4 งานที่ล้มครบ 4 ครั้งหรือ lease หมดจะเป็น `FAILED` เงียบๆ ร้านควรเห็นเพื่อโทรแจ้งลูกค้าเอง จึงเพิ่มหน้าแสดงงาน FAILED ใน M6 (อ่านอย่างเดียว ปุ่ม "ส่งใหม่" ยังไม่อยู่ในขอบเขต) กรองด้วย tenantId จาก Membership

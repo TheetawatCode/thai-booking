@@ -66,7 +66,8 @@
 | Validation | Zod | ใช้ schema ชุดเดียวกันทั้งฝั่งฟอร์มและเซิร์ฟเวอร์ |
 | Auth หลังบ้าน | Auth.js (Credentials) | หรือใช้แบบเดียวกับ Mini HRIS เพื่อ reuse โค้ด |
 | อีเมล | Adapter: `mock` / `resend` | ตรวจโควตาฟรีล่าสุดตอนทำ M4 |
-| LINE | Adapter: `mock` / `line` (Messaging API push) | ดูหัวข้อ 9 |
+| LINE | Adapter: `mock` / `line` (Messaging API push + reply), LIFF สำหรับจองใน LINE (M7b) | ดูหัวข้อ 9.4 |
+| SMS / LINE notification messages | Adapter `mock` เท่านั้นใน v1 (M7b) | ดูหัวข้อ 9.6 |
 | เทสต์ | Vitest (unit + integration), fast-check, Playwright, @axe-core/playwright | |
 | CI | GitHub Actions + Postgres service container | |
 | โฮสต์ | Vercel Hobby + Neon | |
@@ -90,12 +91,12 @@ Customer      id, tenantId, name, phone, email?, lineUserId?, note?
               UNIQUE(tenantId, phone)  -- ฟอร์มจองสาธารณะสร้างได้แต่แก้ไม่ได้ แก้ได้เฉพาะ staff
 Booking       id, tenantId, resourceId, serviceId, customerId, options(json),
               contactName, contactPhone, contactEmail?,   -- ข้อมูลติดต่อของนัดนี้ (snapshot) การแจ้งเตือนใช้ชุดนี้เสมอ
-              contactLineUserId?,                         -- LINE ที่ผูกกับนัดนี้ (ผูกหลังจอง) null = ยังไม่ผูก
+              contactLineUserId?,                         -- LINE userId ของนัดนี้ (ได้ตอนจองผ่าน LIFF หรือผูกทีหลัง) null = ยังไม่ผูก
               startsAt, endsAt, blockedRange tstzrange,   -- [startsAt, endsAt + buffer)
               status(PENDING|CONFIRMED|COMPLETED|CANCELLED|NO_SHOW),
               manageTokenHash, rescheduleCount, createdVia(CUSTOMER|ADMIN), version
 BookingEvent  id, bookingId, type, fromStatus?, toStatus?, actor(CUSTOMER|STAFF|SYSTEM), at, meta
-NotificationJob id, tenantId, bookingId, channel(EMAIL|LINE), template, sendAt,
+NotificationJob id, tenantId, bookingId, channel(EMAIL|LINE; M7b เพิ่ม LINE_NOTIFICATION|SMS), template, sendAt,
               status(PENDING|SENDING|SENT|FAILED|CANCELLED), attempts, lastError?,
               idempotencyKey UNIQUE, sentAt?, lockedUntil?   -- lockedUntil = lease ของงานที่เป็น SENDING
 MockMessage   id, tenantId, bookingId, jobId, channel, template, to(ซ่อนบางส่วน), subject?, html?, text, createdAt
@@ -194,7 +195,7 @@ ALTER TABLE "Booking" ADD CONSTRAINT booking_no_overlap
 ### 9.1 เหตุการณ์และเทมเพลต (ภาษาไทย)
 | เหตุการณ์ | อีเมล | LINE |
 |---|---|---|
-| จองสำเร็จ (CONFIRMED) หรือได้รับคำขอ (PENDING) | ✓ | ✓ ถ้าผูก LINE แล้ว |
+| จองสำเร็จ (CONFIRMED) หรือได้รับคำขอ (PENDING) | ✓ | ✓ ถ้าผูก LINE แล้ว (จองผ่าน LIFF ผูกทันที; ผูกทีหลังได้ข้อความนี้ตอนผูก) |
 | ร้านยืนยันนัด (PENDING → CONFIRMED) | ✓ | ✓ |
 | เตือนก่อนนัด 24 ชม. | ✓ | ✓ |
 | เตือนก่อนนัด 2 ชม. | – | ✓ |
@@ -216,16 +217,39 @@ ALTER TABLE "Booking" ADD CONSTRAINT booking_no_overlap
 - **สำรอง:** ใช้บริการ cron ภายนอกแบบฟรี (เช่น cron-job.org) เรียก endpoint เดียวกัน เปลี่ยนได้โดยไม่ต้องแก้โค้ด
 - เทสต์ไม่ใช้ตัวกระตุ้นจริง ให้เรียก `dispatch(now)` ตรงๆ ด้วยนาฬิกาจำลอง
 
-### 9.4 LINE (ตรวจจากแหล่งทางการเมื่อ 11 ธ.ค. 2569)
-- ส่งผ่าน **Messaging API** ของ LINE Official Account (บริการ LINE Notify ปิดไปตั้งแต่ปี 2568 ห้ามใช้)
+### 9.4 LINE (ตรวจจากแหล่งทางการเมื่อ 11 และ 15 ธ.ค. 2569)
+- ส่งผ่าน **Messaging API** ของ LINE Official Account (บริการ LINE Notify ปิดไปตั้งแต่ 31 มี.ค. 2568 ห้ามใช้)
 - แพลนไทย: ฟรี 0 บาทได้ 300 ข้อความ/เดือน ซื้อข้อความเพิ่มไม่ได้, Basic 1,280 บาทได้ 15,000 ข้อความ, Pro 1,780 บาทได้ 35,000 ข้อความ (ราคายังไม่รวม VAT 7%) ที่มา: lineforbusiness.com/th
-- ข้อความตอบกลับ (reply) ไม่นับโควตา แต่การแจ้งเตือนนัดต้องใช้ push ซึ่งนับโควตา
-- **แผนสำหรับ Demo:** ค่าเริ่มต้นคือ `LINE_MODE=mock` (บันทึกลงตาราง + แสดงในหน้า "กล่องข้อความจำลอง" ของหลังบ้าน) ถ้าตั้ง `LINE_MODE=live` ระบบจะส่งได้เฉพาะ `userId` ที่อยู่ใน `LINE_ALLOWLIST` เท่านั้น (บัญชีของเจ้าของ repo) จึงไม่มีวันใช้โควตาเกิน 300
-- การผูก LINE ของลูกค้า: ใน Demo ใช้ปุ่ม "ผูก LINE (จำลอง)" ส่วนโหมดจริงใช้ webhook ตอนเพิ่มเพื่อน + โค้ดผูกบัญชี 6 หลัก (ทำใน M8 ถ้ามีเวลา)
-- ก่อนเปิดโหมดจริง ให้ตรวจเงื่อนไขในหน้า pricing ของ LINE Developers อีกครั้ง
+- push นับโควตา ส่วน reply ตอนนี้ไม่นับโควตา **แต่ตั้งแต่ 1 ก.พ. 2570 LINE ประเทศไทยเปลี่ยนเงื่อนไข Reply API:** ใช้ฟรี 25,000 ข้อความ/เดือนหลังลงทะเบียนตามขั้นตอนของ LINE (ลิงก์ลงทะเบียนยังไม่ประกาศ) เกินนั้นแพลน Unlimited 5,000 บาท/เดือน (lineforbusiness.com/th/news/20261030-WJF) ต้องตรวจและลงทะเบียนก่อนเปิด M7b แบบ live
+- **แผนสำหรับ Demo:** ค่าเริ่มต้นคือ `LINE_MODE=mock` (บันทึกลงตาราง + แสดงในหน้า "กล่องข้อความจำลอง" ของหลังบ้าน) ถ้าตั้ง `LINE_MODE=live` ระบบจะ push ได้เฉพาะ `userId` ที่อยู่ใน `LINE_ALLOWLIST` เท่านั้น (บัญชีของเจ้าของ repo) จึงไม่มีวันใช้โควตาเกิน 300
+
+#### การผูก LINE (M7b)
+- **ช่องทางหลัก: จองผ่าน LIFF** ลูกค้ากดเมนู "จองคิว" ใน rich menu ของ LINE OA สาธิต (URI action ไปที่ `https://liff.line.me/{liffId}`) LIFF เปิดหน้าเลือกร้าน/stepper เดิมของเว็บ (Spec §10) ภายใน LINE และได้ userId ตอนจอง จึงผูกกับนัดทันทีและได้ข้อความยืนยันทาง LINE เลย
+  - LIFF app อยู่ใน LINE Login channel ที่เลือก scope `openid` (และ `profile` สำหรับ `liff.getFriendship()`) และเปิด **add friend option** (`bot_prompt=normal` แสดงตัวเลือกเพิ่มเพื่อนในหน้าขอความยินยอม) ลูกค้าที่ไม่ได้เพิ่มเพื่อนจะไม่ได้รับ push จึงให้หน้า LIFF แสดงปุ่ม "เพิ่มเพื่อนเพื่อรับการแจ้งเตือน" (`liff.requestFriendship()`) ถ้า `friendFlag = false`
+  - LINE Login channel กับ Messaging API channel **ต้องอยู่ provider เดียวกัน** เพราะ userId ต่างกันในแต่ละ provider (developers.line.biz/en/docs/messaging-api/getting-user-ids)
+  - **ห้ามเชื่อ userId จาก client:** หน้า LIFF ส่ง ID token จาก `liff.getIDToken()` มากับคำขอจอง เซิร์ฟเวอร์ตรวจด้วย `POST https://api.line.me/oauth2/v2.1/verify` (`client_id` = channel ID ของ LINE Login) แล้วใช้ `sub` เป็น `contactLineUserId` ใน transaction เดียวกับ `createBooking` (ห้ามส่งค่าจาก `liff.getDecodedIDToken()` หรือ `liff.getContext()` ไปเซิร์ฟเวอร์)
+  - Demo ใช้ LINE OA และ LIFF app ตัวเดียวสำหรับทุกร้าน (LIFF เปิดหน้า `/` ให้เลือกร้าน) OA แยกต่อร้านอยู่นอกขอบเขต v1
+- **หน้าเว็บปกติยังจองได้เหมือนเดิม** (ไม่ต้องมี LINE) และผูกทีหลังได้จากปุ่ม "รับแจ้งเตือนทาง LINE" ในหน้ายืนยัน/หน้าจัดการนัด ซึ่งเปิด LIFF พร้อม manage token เซิร์ฟเวอร์ตรวจทั้ง token และ ID token ก่อนตั้ง `contactLineUserId` (ในโหมด mock ใช้ปุ่ม "ผูก LINE (จำลอง)" ของ M5)
+- **ตอนผูกทีหลัง** (ใน transaction เดียวกับการตั้ง `contactLineUserId`):
+  1. สร้างข้อความยืนยันนัดทาง LINE ตามสถานะปัจจุบัน (`BOOKED`/`REQUESTED`) ส่งทันที เพราะตอนจองยังไม่ผูก จึงไม่มีงาน LINE ทันทีให้ส่ง (M4 สร้างงาน LINE ทันทีเฉพาะเมื่อผูกแล้ว)
+  2. งานเตือน LINE ที่ยัง PENDING ใช้ได้เลยโดยไม่ต้องทำอะไร ส่วนงานเตือน LINE ที่ถูก `CANCELLED` ด้วย `NO_RECIPIENT` และ `sendAt` ยังไม่ผ่าน (กรณีที่จะมีในอนาคต) กลับเป็น PENDING
+  3. นัดที่ยกเลิก/จบไปแล้วผูกไม่ได้
+- **Webhook** `POST /api/line/webhook`: ตรวจ `X-Line-Signature` (HMAC-SHA256 ด้วย channel secret) ก่อนทุกอย่าง ตอบ 200 เร็ว และใช้ reply เท่านั้น (ไม่ใช้ push) ใน webhook
+  - ข้อความ "นัดของฉัน" (หรือปุ่ม rich menu แบบ postback) → reply รายการนัดที่ยังมีผล (PENDING/CONFIRMED, ยังไม่เริ่ม) ของ `source.userId` ทุกร้าน สูงสุด 5 นัด พร้อมลิงก์จัดการนัด (token คำนวณใหม่จาก bookingId)
+  - follow event → reply ข้อความต้อนรับและวิธีจอง (follow event มี reply token)
+  - reply token ใช้ได้ครั้งเดียว และควรใช้ภายใน 1 นาทีหลังรับ webhook
+
 
 ### 9.5 อีเมล
 ใช้ `EMAIL_MODE=mock|live` และ adapter `resend` ในโหมด mock ระบบจะแสดงตัวอย่างอีเมลแบบ HTML ได้ที่หลังบ้าน ถ้าจะเปิดโหมดจริงใน Demo ให้ส่งได้เฉพาะโดเมนหรือที่อยู่ใน allowlist เท่านั้น
+
+### 9.6 ช่องทางตามเบอร์โทร: LINE notification messages และ SMS (mock เท่านั้นใน v1, M7b)
+- เพิ่ม channel `LINE_NOTIFICATION` (LINE notification messages ส่งถึงผู้ใช้ LINE ตามเบอร์โทร ไม่ต้องเป็นเพื่อนกับ OA) และ `SMS` ใน adapter แบบ `mock` เท่านั้น ใช้ `Booking.contactPhone` (ซ่อนบางส่วนในกล่องข้อความจำลองเช่น `08X-XXX-1234`)
+- ใช้เป็นช่องทางสำรองของ **การเตือน 2 ชม.** สำหรับนัดที่ไม่ได้ผูก LINE (ลำดับ: LINE push ถ้าผูก → LINE notification message → SMS) และเปิด/ปิดต่อร้านใน `notificationSettings`
+- **ยังไม่มีโหมด live** เหตุผล (ตรวจ 15 ธ.ค. 2569 จาก developers.line.biz/en/docs/partner-docs/line-notification-messages):
+  - LINE notification messages ใช้ได้กับ OA ในญี่ปุ่น ไทย และไต้หวัน แต่ **ต้องเป็นนิติบุคคลที่ยื่นขอใช้งานผ่านฝ่ายขายหรือ Sales partner ของ LINE** (ไม่ใช่แค่ Verified Account), แบบ flexible ต้องผ่าน UX review, ห้ามใช้เพื่อโฆษณา, ผู้รับต้องยินยอมในแอป LINE (ถ้ายังไม่ตั้งค่า LINE จะถามและลบข้อความถ้าไม่ยินยอมใน 24 ชม.), เบอร์ส่งเป็น SHA-256 ของรูปแบบ E.164 และคิดเงินตามข้อความที่ส่งถึงจริง
+  - SMS มีค่าใช้จ่ายต่อข้อความ ต้องถามเจ้าของโปรเจกต์ก่อนเลือกผู้ให้บริการ (CLAUDE.md)
+- ข้อความแจ้ง PDPA ในฟอร์มจอง (§10) ต้องบอกว่าเบอร์โทรอาจใช้ส่งการแจ้งเตือนนัด
 
 ---
 
@@ -239,9 +263,9 @@ ALTER TABLE "Booking" ADD CONSTRAINT booking_no_overlap
 1. เลือกบริการ และตัวเลือก (ถ้ามี) โดยระยะเวลารวมอัปเดตทันที
 2. เลือกผู้ให้บริการ หรือ "ไม่ระบุ" (ใช้คำตาม `resourceLabel`)
 3. เลือกวันจากแถบเลื่อน 14 วัน แล้วเลือกเวลาจากกริด ถ้าวันนั้นไม่มีเวลาว่างให้แสดง empty state พร้อมปุ่ม "ไปวันว่างถัดไป"
-4. กรอกชื่อ เบอร์โทร (รูปแบบไทย 0X-XXXX-XXXX) อีเมล (ไม่บังคับ แต่ถ้าไม่กรอกจะไม่ได้อีเมลแจ้งเตือน) และหมายเหตุ
+4. กรอกชื่อ เบอร์โทร (รูปแบบไทย 0X-XXXX-XXXX) อีเมล (ไม่บังคับ แต่ถ้าไม่กรอกจะไม่ได้อีเมลแจ้งเตือน) และหมายเหตุ พร้อม **ข้อความแจ้งความเป็นส่วนตัวตาม PDPA** ใต้ฟอร์ม (เก็บข้อมูลอะไร ใช้เพื่อจัดการนัดและส่งการแจ้งเตือน เก็บนานเท่าไร ติดต่อใคร และระบุว่าเป็นเว็บไซต์สาธิต ห้ามใส่ข้อมูลจริง) และลิงก์ "นโยบายความเป็นส่วนตัว" ไปหน้า `/privacy` (เปิดแท็บใหม่ ข้อมูลที่กรอกไม่หาย) ถ้าจองผ่าน LIFF ให้ระบุว่าเก็บ LINE userId ด้วย
 5. ตรวจสอบแล้วยืนยัน
-6. หน้ายืนยันแสดงสถานะ ลิงก์จัดการนัด ปุ่ม "เพิ่มลงปฏิทิน" (.ics) และปุ่มผูก LINE
+6. หน้ายืนยันแสดงสถานะ ลิงก์จัดการนัด ปุ่ม "เพิ่มลงปฏิทิน" (.ics) และปุ่มผูก LINE (M5 เป็นแบบจำลอง, M7b เปิด LIFF จริง; ถ้าจองผ่าน LIFF แสดงว่าผูกแล้ว)
 
 ต้องมี state ครบ: loading แบบ skeleton, empty, error (เครือข่ายล่ม), `SLOT_TAKEN` และ policy ไม่อนุญาต
 
@@ -256,6 +280,7 @@ ALTER TABLE "Booking" ADD CONSTRAINT booking_no_overlap
 - สร้างนัดแทนลูกค้า (walk-in หรือโทรมาจอง)
 - จัดการบริการ, ตัวเลือก, resource, เวลาทำการ, วันหยุด และ policy
 - กล่องข้อความจำลอง (อีเมล/LINE ที่ระบบ "ส่ง" ในโหมด mock)
+- **งานแจ้งเตือนที่ล้มเหลว:** รายการ `NotificationJob` ที่ `FAILED` ของร้าน (ช่องทาง เทมเพลต นัดที่เกี่ยวข้อง จำนวนครั้งที่ลอง `lastError` และเวลา) พร้อมตัวนับบนแดชบอร์ด ผู้รับแสดงแบบซ่อนบางส่วน และสถานะต้องมีไอคอนพร้อมคำกำกับ
 - **สิทธิ์:** STAFF ดูนัดและเปลี่ยนสถานะได้ทุกนัดในร้าน แต่แก้การตั้งค่าร้านไม่ได้ ส่วน OWNER ทำได้ทั้งหมด และทุก query ต้องกรองด้วย `tenantId` จาก Membership เสมอ ห้ามเชื่อ `tenantId` จาก client
 
 ---

@@ -287,7 +287,9 @@ describe("ผู้รับและเนื้อหามาจาก Bookin
     clock.set(at(MON, "11:00"));
     const senders = recordingSenders();
     await dispatchDueJobs(deps(senders));
+    // เตือน 24 ชม. ที่ยังไม่ถูกหยิบ (กำหนด อา. 13:00) ก็ถึงเวลาแล้วเช่นกัน
     expect(senders.LINE.sent.map((m) => [m.template, m.to])).toEqual([
+      ["REMINDER_24H", "Udeadbeefdeadbeefdeadbeefdeadbeef"],
       ["REMINDER_2H", "Udeadbeefdeadbeefdeadbeefdeadbeef"],
     ]);
   });

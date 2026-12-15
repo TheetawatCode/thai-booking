@@ -6,7 +6,7 @@ import type { BookingPolicyInput } from "@/server/booking";
 export async function resetDatabase(prisma: PrismaClient): Promise<void> {
   await prisma.$executeRawUnsafe(`
     TRUNCATE "Tenant", "StaffUser", "Resource", "Service", "ServiceOption", "ResourceService",
-      "WorkingHours", "TimeOff", "Customer", "Booking", "BookingEvent", "NotificationJob",
+      "WorkingHours", "TimeOff", "Customer", "Booking", "BookingEvent", "NotificationJob", "MockMessage",
       "Membership" CASCADE`);
 }
 

@@ -67,6 +67,8 @@ export async function findOrCreateCustomer(
 }
 
 export interface InsertBooking {
+  /** สร้างฝั่งแอป (randomUUID) เพราะ manage token คำนวณจาก id ก่อน INSERT */
+  id: string;
   tenantId: string;
   resourceId: string;
   serviceId: string;
@@ -87,11 +89,11 @@ export interface InsertBooking {
 /** INSERT นัด ถ้าชนนัดอื่น Postgres จะโยน 23P01 */
 export async function insertBooking(tx: Tx, b: InsertBooking): Promise<BookingView> {
   const [row] = await tx.$queryRaw<BookingRow[]>`
-    INSERT INTO "Booking" ("tenantId", "resourceId", "serviceId", "customerId",
+    INSERT INTO "Booking" (id, "tenantId", "resourceId", "serviceId", "customerId",
       "contactName", "contactPhone", "contactEmail", "options",
       "startsAt", "endsAt", "blockedRange", "status", "manageTokenHash", "createdVia",
       "createdAt", "updatedAt")
-    VALUES (${b.tenantId}::uuid, ${b.resourceId}::uuid, ${b.serviceId}::uuid, ${b.customerId}::uuid,
+    VALUES (${b.id}::uuid, ${b.tenantId}::uuid, ${b.resourceId}::uuid, ${b.serviceId}::uuid, ${b.customerId}::uuid,
       ${b.contact.name}, ${b.contact.phone}, ${b.contact.email ?? null},
       ${JSON.stringify(b.options)}::jsonb, ${b.startsAt}, ${b.endsAt},
       tstzrange(${b.startsAt}::timestamptz, ${b.blockedUntil}::timestamptz, '[)'),

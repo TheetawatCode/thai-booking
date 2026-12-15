@@ -22,7 +22,7 @@ export function recordingSender(
 
 export function recordingSenders(
   opts: Parameters<typeof recordingSender>[0] = {},
-): Senders & { all: () => OutgoingMessage[] } {
+): Senders & { EMAIL: RecordingSender; LINE: RecordingSender; all: () => OutgoingMessage[] } {
   const EMAIL = recordingSender(opts);
   const LINE = recordingSender(opts);
   return { EMAIL, LINE, all: () => [...EMAIL.sent, ...LINE.sent] };

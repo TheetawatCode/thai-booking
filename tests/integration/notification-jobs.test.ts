@@ -99,8 +99,8 @@ describe("จองแล้วได้งานครบตาม Spec §9.1 (
   });
 
   it("ไม่กรอกอีเมลจะไม่มีงานอีเมล", async () => {
-    const { email: _ignored, ...noEmail } = customer();
-    const b = await book("13:00", noEmail);
+    const { name, phone } = customer();
+    const b = await book("13:00", { name, phone });
     const jobs = await jobsOf(prisma, b.id);
     expect(jobs.map((j) => j.channel)).toEqual(["LINE", "LINE"]);
   });
@@ -292,12 +292,13 @@ describe("ยกเลิกและจบนัด", () => {
     ]);
   });
 
-  it("ร้านยกเลิกนัดก็ยกเลิกงานเตือนเช่นกัน", async () => {
+  it("ร้านยกเลิกนัดก็ยกเลิกงานที่ค้างทั้งหมดเช่นกัน", async () => {
     const b = await book();
     const result = await transitionStatus(deps, b.staff, { action: "cancel" });
     expect(result.ok).toBe(true);
+    // ข้อความยืนยันการจองที่ยังไม่ได้ส่งก็ถูกยกเลิกด้วย ลูกค้าจะได้แค่ข้อความแจ้งยกเลิก
     const pending = (await jobsOf(prisma, b.id)).filter((j) => j.status === "PENDING");
-    expect(pending.map((j) => j.template).sort()).toEqual(["BOOKED", "CANCELLED"].sort());
+    expect(pending.map((j) => j.template)).toEqual(["CANCELLED"]);
   });
 
   it("นัดที่เสร็จแล้ว (complete) งานเตือนที่ค้างถูกยกเลิก และไม่มีข้อความใหม่", async () => {

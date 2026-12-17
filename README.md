@@ -34,6 +34,19 @@ pnpm db:migrate && pnpm db:seed
 pnpm dev                      # http://localhost:3000
 ```
 
+### บัญชี Demo และร้านตัวอย่าง
+
+`pnpm db:seed` (รันซ้ำได้) สร้างร้านรอบ 1 คือ `lawan-atelier`, `court-one`, `puifai-pet` และบัญชี Demo (ใช้ได้เฉพาะ Demo ข้อมูลทั้งหมดเป็นข้อมูลสมมติ)
+
+| บัญชี    | อีเมล                           | บทบาท          | รหัสผ่าน                   |
+| ------ | ------------------------------ | -------------- | ------------------------ |
+| เจ้าของ | `owner@demo.thai-booking.test` | OWNER ทั้ง 3 ร้าน | `demo-thai-booking-2569` |
+| พนักงาน | `staff@demo.thai-booking.test` | STAFF ทั้ง 3 ร้าน | `demo-thai-booking-2569` |
+
+### ธีม
+
+token ของธีมอยู่ที่ `docs/design/tokens.json` แล้วสร้างเป็น `src/themes/*.css` ด้วย `pnpm themes:build` (เทสต์ unit ตรวจว่าไฟล์ตรงกับ token) คอมโพเนนต์ใช้ได้แต่ชื่อเชิงความหมาย เช่น `bg-surface`, `text-ink`, `bg-brand`
+
 ### คำสั่งตรวจคุณภาพ (ต้องผ่านทั้งหมดก่อนเปิด PR)
 
 ```bash
@@ -41,7 +54,7 @@ pnpm lint && pnpm typecheck
 pnpm test:unit                       # Vitest: src/domain/**
 pnpm test:int                        # Vitest + Postgres จริง (DATABASE_URL_TEST)
 pnpm exec playwright install chromium webkit   # ครั้งแรกครั้งเดียว
-pnpm test:e2e                        # Playwright: Pixel 7, iPhone 14, Desktop Chrome
+pnpm test:e2e                        # Playwright: Pixel 7, iPhone 14, Desktop Chrome (seed ข้อมูลให้เอง)
 ```
 
 ## โครงสร้าง

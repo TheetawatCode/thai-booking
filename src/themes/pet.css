@@ -1,0 +1,29 @@
+/* สร้างจาก docs/design/tokens.json ด้วย pnpm themes:build ห้ามแก้ด้วยมือ */
+[data-theme="pet"] {
+  --canvas: #FFFFFF;
+  --surface: #FFF9E8;
+  --hairline: #E3E6F5;
+  --ink: #1E2A78;
+  --ink-muted: #5C6290;
+  --brand: #1E2A78;
+  --on-brand: #FFFFFF;
+  --brand-tint: #FFF1C7;
+  --accent: #FFC93C;
+  --on-accent: #1E2A78;
+  --slot-free: #FFF1C7;
+  --on-slot-free: #1E2A78;
+  --slot-taken: #F4F5FB;
+  --on-slot-taken: #5C6290;
+  --focus: #1E2A78;
+  --success: #11693f;
+  --success-tint: #e3f4ea;
+  --warning: #8a5a00;
+  --warning-tint: #fff3d6;
+  --danger: #b42318;
+  --danger-tint: #fde8e6;
+  --demo-banner: #FFF1C7;
+  --theme-font-body: var(--font-kanit), "Kanit", "Noto Sans Thai", system-ui, sans-serif;
+  --theme-font-display: var(--font-kanit), "Kanit", "Noto Sans Thai", system-ui, sans-serif;
+  --shape-button: var(--radius-md);
+  --shape-card: var(--radius-xl);
+}

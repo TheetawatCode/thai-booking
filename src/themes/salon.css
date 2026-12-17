@@ -1,0 +1,29 @@
+/* สร้างจาก docs/design/tokens.json ด้วย pnpm themes:build ห้ามแก้ด้วยมือ */
+[data-theme="salon"] {
+  --canvas: #F7F3EE;
+  --surface: #FFFFFF;
+  --hairline: #DCCDB4;
+  --ink: #1C1A17;
+  --ink-muted: #6B625A;
+  --brand: #1C1A17;
+  --on-brand: #F7F3EE;
+  --brand-tint: #EFE8DF;
+  --accent: #B89B6A;
+  --on-accent: #1C1A17;
+  --slot-free: #EFE8DF;
+  --on-slot-free: #1C1A17;
+  --slot-taken: #E8E2D9;
+  --on-slot-taken: #5E564F;
+  --focus: #1C1A17;
+  --success: #11693f;
+  --success-tint: #e3f4ea;
+  --warning: #8a5a00;
+  --warning-tint: #fff3d6;
+  --danger: #b42318;
+  --danger-tint: #fde8e6;
+  --demo-banner: #EFE8DF;
+  --theme-font-body: var(--font-anuphan), "Anuphan", "Noto Sans Thai", system-ui, sans-serif;
+  --theme-font-display: var(--font-trirong), "Trirong", "Noto Serif Thai", serif;
+  --shape-button: 2px;
+  --shape-card: var(--radius-lg);
+}

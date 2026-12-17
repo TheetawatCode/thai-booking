@@ -1,0 +1,29 @@
+/* สร้างจาก docs/design/tokens.json ด้วย pnpm themes:build ห้ามแก้ด้วยมือ */
+:root, [data-theme="admin"] {
+  --canvas: #ffffff;
+  --surface: #f5f7fa;
+  --hairline: #e3e7ee;
+  --ink: #0b1220;
+  --ink-muted: #4b5565;
+  --brand: #1f4fd8;
+  --on-brand: #ffffff;
+  --brand-tint: #eaf0fe;
+  --accent: #0a1f44;
+  --on-accent: #ffffff;
+  --slot-free: #e3f4ea;
+  --on-slot-free: #11693f;
+  --slot-taken: #f5f7fa;
+  --on-slot-taken: #4b5565;
+  --focus: #1f4fd8;
+  --success: #11693f;
+  --success-tint: #e3f4ea;
+  --warning: #8a5a00;
+  --warning-tint: #fff3d6;
+  --danger: #b42318;
+  --danger-tint: #fde8e6;
+  --demo-banner: #eaf0fe;
+  --theme-font-body: var(--font-plex-sans-thai), "IBM Plex Sans Thai", "Noto Sans Thai", system-ui, sans-serif;
+  --theme-font-display: var(--font-plex-sans-thai), "IBM Plex Sans Thai", "Noto Sans Thai", system-ui, sans-serif;
+  --shape-button: var(--radius-sm);
+  --shape-card: var(--radius-lg);
+}

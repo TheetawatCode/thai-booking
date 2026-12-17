@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { fontVariables } from "./fonts";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -9,8 +10,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="th" className="h-full antialiased">
-      <body className="flex min-h-full flex-col text-base leading-relaxed">{children}</body>
+    <html lang="th" className={`${fontVariables} h-full antialiased`}>
+      <body className="bg-canvas text-ink font-body flex min-h-full flex-col">{children}</body>
     </html>
   );
 }

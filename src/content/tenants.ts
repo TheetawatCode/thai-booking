@@ -1,0 +1,86 @@
+/**
+ * เนื้อหาหน้าร้านที่ไม่อยู่ในฐานข้อมูล: ข้อความแนะนำ รูป และตำแหน่งของสไตลิสต์
+ * (ไม่เพิ่มคอลัมน์ใน Resource เพราะเป็นการเปลี่ยนโมเดลข้อมูลหลัก ดู docs/DECISIONS.md 2569-12-17)
+ * ข้อมูลทั้งหมดเป็นข้อมูลสมมติ รูปที่มาดู ASSETS.md
+ */
+export type Hero =
+  | { kind: "photo"; src: string; width: number; height: number; alt: string }
+  | { kind: "accent" }
+  | { kind: "tint" };
+
+export interface ResourceProfile {
+  /** ตำแหน่งและความถนัด เช่น "Creative Director · ทำสีบาลายาจ บ็อบ" */
+  title: string;
+  image?: { src: string; alt: string };
+}
+
+export interface TenantContent {
+  tagline: string;
+  hero: Hero;
+  /** key = ชื่อ resource ตามที่ seed */
+  profiles: Record<string, ResourceProfile>;
+  ogImage?: string;
+}
+
+const LAWAN = "/tenants/lawan-atelier";
+
+export const TENANT_CONTENT: Record<string, TenantContent> = {
+  "lawan-atelier": {
+    tagline: "ซาลอนพรีเมียมสำหรับทุกเพศ · ย่านหลังสวน–ชิดลม",
+    hero: {
+      kind: "photo",
+      src: `${LAWAN}/lawan-interior.webp`,
+      width: 1600,
+      height: 1066,
+      alt: "ห้องทำผมโทนงาช้าง หินอ่อนสีขาว และแสงธรรมชาติของ LAWAN ATELIER",
+    },
+    ogImage: `${LAWAN}/lawan-og.jpg`,
+    profiles: {
+      คุณพลอย: {
+        title: "Creative Director · ทำสีบาลายาจ บ็อบ",
+        image: { src: `${LAWAN}/lawan-work-ploy.webp`, alt: "ผลงานบ็อบบาลายาจของคุณพลอย" },
+      },
+      คุณแม็กซ์: {
+        title: "Senior Stylist · ตัดสั้น เฟด โกนหนวด",
+        image: { src: `${LAWAN}/lawan-work-max.webp`, alt: "ผลงานทรงสั้นเท็กซ์เจอร์ของคุณแม็กซ์" },
+      },
+      คุณจูน: {
+        title: "Stylist · ผมยาว ทรีตเมนต์",
+        image: { src: `${LAWAN}/lawan-work-june.webp`, alt: "ผลงานผมยาวเลเยอร์ของคุณจูน" },
+      },
+    },
+  },
+  "court-one": {
+    tagline: "สนามแบดมินตัน 4 คอร์ต จองเป็นรายชั่วโมง",
+    hero: { kind: "tint" },
+    profiles: {},
+  },
+  "puifai-pet": {
+    tagline: "กรูมมิ่งสัตว์เลี้ยง เลือกบริการตามขนาดตัวน้อง",
+    hero: { kind: "accent" },
+    profiles: {},
+  },
+};
+
+const FALLBACK: TenantContent = { tagline: "", hero: { kind: "tint" }, profiles: {} };
+
+export function contentFor(slug: string): TenantContent {
+  return TENANT_CONTENT[slug] ?? FALLBACK;
+}
+
+/** ลำดับการแสดงในหน้าเลือกร้าน (ตาม SPEC §2) */
+export function tenantOrder(slug: string): number {
+  const index = Object.keys(TENANT_CONTENT).indexOf(slug);
+  return index === -1 ? Number.MAX_SAFE_INTEGER : index;
+}
+
+/** ร้านรอบ 2–3 ที่ยังไม่เปิด แสดงป้าย "เร็วๆ นี้" (SPEC §10) */
+export const COMING_SOON = [
+  { slug: "baan-baitoey", name: "บ้านใบเตย เวลเนส สปา" },
+  { slug: "nell-lounge", name: "เนลล์ เลานจ์" },
+  { slug: "baan-note", name: "บ้านโน้ต มิวสิก" },
+  { slug: "changdee-auto", name: "ช่างดี ออโต้เซอร์วิส" },
+  { slug: "filllight-studio", name: "ฟิลล์ไลท์ สตูดิโอ" },
+  { slug: "somdul-studio", name: "สมดุล สตูดิโอ" },
+  { slug: "lumina-skin", name: "ลูมิน่า สกิน คลินิก" },
+] as const;

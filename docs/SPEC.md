@@ -27,7 +27,7 @@
 
 | # | slug | ชื่อร้าน (สมมติ) | ประเภท resource | ธีม | สายภาพ | รอบ |
 |---|---|---|---|---|---|---|
-| 1 | `chang-kao` | ช่างเก้า บาร์เบอร์ แอนด์ ซาลอน | ช่าง (คน) | B Calm Sage | ภาพถ่าย | 1 |
+| 1 | `lawan-atelier` | LAWAN ATELIER (ลาวัลย์ อาเตอลิเย่) · ซาลอนพรีเมียมสำหรับทุกเพศ ย่านหลังสวน–ชิดลม | สไตลิสต์ (คน) | B Ivory Atelier | ภาพถ่าย | 1 |
 | 8 | `court-one` | คอร์ทวัน แบดมินตัน | คอร์ต | P Fitness Energy (มืด) | กราฟิก | 1 |
 | 5 | `puifai-pet` | ปุยฝ้าย เพ็ทกรูมมิ่ง | ช่างกรูม (คน) | H Sunny Pop | กราฟิก | 1 |
 | 2 | `baan-baitoey` | บ้านใบเตย เวลเนส สปา | นักบำบัด (คน) | N Thai Heritage | ภาพถ่าย | 2 |
@@ -82,7 +82,8 @@ Tenant        id, slug, name, themeKey, timezone('Asia/Bangkok'), resourceLabel(
 Resource      id, tenantId, name, kind(PERSON|ROOM|COURT|BAY), avatarStyle, isActive, sortOrder
 Service       id, tenantId, name, description, durationMin, bufferAfterMin, priceSatang?,
               mode(FIXED|MULTI_SLOT), slotStepMin, maxSlots?, isActive
-ServiceOption id, serviceId, label('S'|'M'|'L'|'ต่อเจล'…), extraDurationMin, kind(VARIANT|ADDON)
+ServiceOption id, serviceId, label('S'|'M'|'L'|'ต่อเจล'…), extraDurationMin, priceDeltaSatang(int, default 0), kind(VARIANT|ADDON)
+              -- ราคารวม = priceSatang ของบริการ + Σ priceDeltaSatang ของตัวเลือกที่เลือก (VARIANT = ส่วนต่างจากราคาฐาน, ADDON = ราคาที่บวกเพิ่ม)
 ResourceService  resourceId, serviceId            -- resource ไหนทำบริการไหนได้
 WorkingHours  id, tenantId, resourceId?, weekday(0-6), opensAt('10:00'), closesAt('20:00'),
               breakStart?, breakEnd?              -- resourceId=null คือเวลาของร้าน

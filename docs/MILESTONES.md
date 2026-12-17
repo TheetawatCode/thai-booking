@@ -129,15 +129,15 @@
 ## สถานะ
 | Milestone | สถานะ | PR | หมายเหตุ |
 |---|---|---|---|
-| D1 | เสร็จ | PR ของ M3 | token ใน `docs/design/` ส่งเข้า repo พร้อม M3 |
-| D2 | เสร็จ | PR ของ M3 | แคนวาสรอบ 1 อนุมัติแล้ว (หน้าแรก: L1, C1, P1) |
-| D3 | เสร็จ | PR ของ M3 | รอบ 1 · รูป LAWAN ATELIER 5 ไฟล์ ส่วน SVG ของคอร์ตกับกรูมมิ่งทำใน M5 |
+| D1 | เสร็จ | [#7](https://github.com/TheetawatCode/thai-booking/pull/7) | token ใน `docs/design/` ส่งเข้า repo พร้อม M3 |
+| D2 | เสร็จ | [#7](https://github.com/TheetawatCode/thai-booking/pull/7) | แคนวาสรอบ 1 อนุมัติแล้ว (หน้าแรก: L1, C1, P1) |
+| D3 | เสร็จ | [#7](https://github.com/TheetawatCode/thai-booking/pull/7) | รอบ 1 · รูป LAWAN ATELIER 5 ไฟล์ ส่วน SVG ของคอร์ตกับกรูมมิ่งทำใน M5 |
 | M0 | เสร็จ | [#1](https://github.com/TheetawatCode/thai-booking/pull/1) | |
 | M1a | เสร็จ | [#2](https://github.com/TheetawatCode/thai-booking/pull/2) | |
 | M1b | เสร็จ | [#3](https://github.com/TheetawatCode/thai-booking/pull/3) | |
 | M2 | เสร็จ | [#4](https://github.com/TheetawatCode/thai-booking/pull/4) | |
 | M4 | เสร็จ | [#5](https://github.com/TheetawatCode/thai-booking/pull/5) | ทำก่อน M3 |
-| M3 | เสร็จ | PR ของ M3 | ซาลอนเปลี่ยนเป็น LAWAN ATELIER |
+| M3 | เสร็จ | [#7](https://github.com/TheetawatCode/thai-booking/pull/7) | ซาลอนเปลี่ยนเป็น LAWAN ATELIER |
 | M5 | ยังไม่เริ่ม | | |
 | M6 | ยังไม่เริ่ม | | |
 | M7 | ยังไม่เริ่ม | | |

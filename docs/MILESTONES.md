@@ -46,7 +46,7 @@
 - [x] `SLOT_TAKEN` คืนเวลาว่างใกล้เคียงกลับมา 3 ช่วง
 
 ## M3 · Tenancy, ธีม และ Seed รอบ 1 (Sonnet · 3–4 ชม.)
-**ทำ:** route `/[tenant]`, โหลดร้านด้วย slug, `data-theme`, ไฟล์ `src/themes/*.css` สำหรับ A, B, P, H (token จาก D1), คอมโพเนนต์พื้นฐาน (Button, Card, StatusBadge ที่มีไอคอนพร้อมคำกำกับ, DemoBanner), หน้า `/` สำหรับเลือกร้าน, หน้า `/about` และ seed ภาษาไทยของ 3 ร้านในรอบ 1 พร้อมบัญชี Demo
+**ทำ:** route `/[tenant]`, โหลดร้านด้วย slug, `data-theme`, ไฟล์ `src/themes/{admin,salon,court,pet}.css` สำหรับธีม A, B, P, H (token จาก D1: `docs/design/tokens.json`), คอมโพเนนต์พื้นฐาน (Button, Card, StatusBadge ที่มีไอคอนพร้อมคำกำกับ, DemoBanner), หน้า `/` สำหรับเลือกร้าน, หน้า `/about` และ seed ภาษาไทยของ 3 ร้านในรอบ 1 (`lawan-atelier`, `court-one`, `puifai-pet`) พร้อมบัญชี Demo
 **เกณฑ์ผ่าน**
 - [ ] สลับร้านแล้วธีมเปลี่ยนจริง โดยไม่มีสีตรงๆ ในคอมโพเนนต์ (มีกฎ lint หรือ grep ใน CI)
 - [ ] Integration: query ของร้าน A ต้องไม่เห็นข้อมูลของร้าน B
@@ -122,22 +122,22 @@
 ## งานออกแบบ (ทำคู่ขนานกับ M0–M4 · M3 ต้องรอ D1)
 - **D1 Design System:** token ของธีม A, B, P, H (สี 2 โหมดเฉพาะ P ที่เป็นธีมมืด, typography ไทย, spacing, radius), StatusBadge และ Button แล้วส่งออกเป็นไฟล์ CSS ให้ M3
 - **D2 แคนวาส Claude Design รอบ 1:** ร้านละหนึ่งแคนวาส มี Hero 2–3 แบบ หน้าเลือกบริการ หน้าเลือกเวลา หน้ายืนยัน (มือถือก่อน) และตัวอย่างหลังบ้าน 2 หน้า
-- **D3 รูปภาพรอบ 1:** สูตรภาพของร้านซาลอนกับรูป 5 รูป (Higgsfield เครดิตฟรี และขออนุมัติก่อนสร้าง) ส่วนร้านคอร์ตกับกรูมมิ่งเป็น SVG
+- **D3 รูปภาพรอบ 1:** สูตรภาพของร้านซาลอน (LAWAN ATELIER) กับรูป 5 รูป สร้างด้วย ChatGPT ตามสูตรใน `ASSETS.md` (เปลี่ยนจาก Higgsfield ดู `docs/DECISIONS.md` 2569-12-17) ส่วนร้านคอร์ตกับกรูมมิ่งเป็น SVG ซึ่งวาดตอน M5
 
 ---
 
 ## สถานะ
 | Milestone | สถานะ | PR | หมายเหตุ |
 |---|---|---|---|
-| D1 | ยังไม่เริ่ม | | |
-| D2 | ยังไม่เริ่ม | | |
-| D3 | ยังไม่เริ่ม | | |
+| D1 | เสร็จ | PR ของ M3 | token ใน `docs/design/` ส่งเข้า repo พร้อม M3 |
+| D2 | เสร็จ | PR ของ M3 | แคนวาสรอบ 1 อนุมัติแล้ว (หน้าแรก: L1, C1, P1) |
+| D3 | เสร็จ | PR ของ M3 | รอบ 1 · รูป LAWAN ATELIER 5 ไฟล์ ส่วน SVG ของคอร์ตกับกรูมมิ่งทำใน M5 |
 | M0 | เสร็จ | [#1](https://github.com/TheetawatCode/thai-booking/pull/1) | |
 | M1a | เสร็จ | [#2](https://github.com/TheetawatCode/thai-booking/pull/2) | |
 | M1b | เสร็จ | [#3](https://github.com/TheetawatCode/thai-booking/pull/3) | |
 | M2 | เสร็จ | [#4](https://github.com/TheetawatCode/thai-booking/pull/4) | |
 | M4 | เสร็จ | [#5](https://github.com/TheetawatCode/thai-booking/pull/5) | ทำก่อน M3 |
-| M3 | ยังไม่เริ่ม | | รอ D1 |
+| M3 | เสร็จ | PR ของ M3 | ซาลอนเปลี่ยนเป็น LAWAN ATELIER |
 | M5 | ยังไม่เริ่ม | | |
 | M6 | ยังไม่เริ่ม | | |
 | M7 | ยังไม่เริ่ม | | |

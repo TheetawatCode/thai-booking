@@ -93,7 +93,7 @@ export function CourtBoard({
 
   return (
     <>
-      <div className="px-4 pt-5">
+      <div className="px-5 pt-5">
         <div className="flex items-end justify-between gap-3">
           <div>
             <p className="text-ink-muted text-sm">{subtitle}</p>
@@ -107,7 +107,7 @@ export function CourtBoard({
         </div>
       </div>
 
-      <div className="px-4 pt-4">
+      <div className="px-5 pt-4">
         {state.status === "error" ? (
           <AvailabilityError onRetry={reload} />
         ) : !data || !day ? (
@@ -219,7 +219,7 @@ export function CourtBoard({
 
       <div
         data-testid="court-summary"
-        className="bg-surface border-hairline sticky bottom-0 mt-6 flex items-center gap-3 border-t px-4 pt-3 pb-5"
+        className="bg-surface border-hairline sticky bottom-0 mt-6 flex items-center gap-3 border-t px-5 pt-3 pb-5"
       >
         <div className="flex-1">
           {court && start && end && quote ? (

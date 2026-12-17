@@ -252,3 +252,8 @@
 - **ปัญหา:** `notFound()` ใน `<Suspense>` ของ layout ทำงานหลังเริ่ม stream (Cache Components ส่ง shell ก่อนเสมอ) จึงได้ 200 + `noindex` ไม่ใช่ 404 (docs/app/api-reference/file-conventions/loading.md#status-codes)
 - **เลือก:** `src/proxy.ts` (Node.js runtime) ตรวจ slug ด้วย `tenant.count` แล้ว rewrite ไป `/_not-found` พร้อม status 404 ตามที่เอกสารแนะนำ เส้นทางสงวน (`about`, `privacy`, `admin`, `api`, `tenants`) และไฟล์ static ข้ามไป ตรรกะแยก slug อยู่ใน `src/domain/tenant/slug.ts` พร้อมเทสต์ ตัวเช็กในหน้า (`notFound()`) ยังอยู่เป็นด่านสำรอง
 - **ข้อแลกเปลี่ยน:** เพิ่ม query เบา 1 ครั้งต่อคำขอหน้าร้าน (เพิ่มแคชสั้นๆ ได้ถ้าจำเป็นตอน M7) ตรวจด้วย E2E บน production build ว่าได้ 404 ทั้ง `/no-such-shop` และ `/no-such-shop/book`
+
+## 2569-12-17 · ปักเวอร์ชัน runner ของ CI
+- **เรื่อง:** `runs-on` ของทุก workflow เปลี่ยนจาก `ubuntu-latest` เป็น `ubuntu-24.04` (`ci.yml` 5 job, `notify.yml` 1 job)
+- **ทางเลือก:** (ก) คง `ubuntu-latest` แล้วรอ image ใหม่แก้ (ข) ปักเวอร์ชัน
+- **เหตุผล:** `ubuntu-latest` เลื่อนเวอร์ชันเองแล้วทำให้ CI ล้มจาก `apt` ได้ 403 ปักเวอร์ชันให้ผลรันซ้ำได้เหมือนเดิม ต้องมาอัปเดตเลขเองเมื่อ GitHub เลิกรองรับ 24.04

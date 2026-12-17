@@ -140,6 +140,8 @@ model ServiceOption {
   serviceId        String            @db.Uuid
   label            String
   extraDurationMin Int               @default(0)
+  /// VARIANT = ส่วนต่างจากราคาฐานของบริการ, ADDON = ราคาที่บวกเพิ่ม (สตางค์) ราคารวม = ฐาน + Σ priceDeltaSatang
+  priceDeltaSatang Int               @default(0)
   kind             ServiceOptionKind
 
   service Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)

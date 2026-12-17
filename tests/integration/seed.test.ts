@@ -5,6 +5,7 @@ import { verifyPassword } from "@/server/auth/password";
 import { createPrismaClient } from "@/server/db";
 import { DEMO_ACCOUNTS, DEMO_PASSWORD, deterministicUuid, seedDemo } from "@/server/seed";
 import { getTenantBySlug, listResources, listServices } from "@/server/tenant";
+import { optionSummary } from "@/domain/booking";
 import { getAvailableSlots, instantAt } from "@/domain/time";
 
 import { resetDatabase } from "./helpers/fixtures";
@@ -205,7 +206,7 @@ describe("pnpm db:seed (seedDemo)", () => {
     expect(last.choices[0]?.end).toEqual(new Date(last.start.getTime() + 3_600_000));
   });
 
-  it("puifai-pet: ช่างกรูม 2 คน และกรูมมิ่งไซส์ S/M/L = 450/650/900 บาท, 60/90/120 นาที", async () => {
+  it("puifai-pet: ช่างกรูม 2 คน บริการเดียว 'อาบน้ำ + ตัดขน' ฐาน 450 บาท 60 นาที พร้อมขนาด S/M/L เป็น VARIANT", async () => {
     await seedDemo(prisma);
     const tenant = await tenantBySlug("puifai-pet");
 
@@ -213,16 +214,47 @@ describe("pnpm db:seed (seedDemo)", () => {
 
     const services = await prisma.service.findMany({
       where: { tenantId: tenant.id },
-      orderBy: { priceSatang: "asc" },
+      include: { options: { orderBy: { extraDurationMin: "asc" } } },
     });
-    expect(services.map((s) => [s.name, s.durationMin, s.priceSatang])).toEqual([
-      ["กรูมมิ่ง ไซส์ S", 60, 45_000],
-      ["กรูมมิ่ง ไซส์ M", 90, 65_000],
-      ["กรูมมิ่ง ไซส์ L", 120, 90_000],
+    expect(services).toHaveLength(1);
+    const [service] = services;
+    expect(service).toMatchObject({
+      name: "อาบน้ำ + ตัดขน",
+      durationMin: 60,
+      priceSatang: 45_000,
+      bufferAfterMin: 15,
+      mode: "FIXED",
+    });
+    expect(
+      service!.options.map((o) => [o.label, o.kind, o.extraDurationMin, o.priceDeltaSatang]),
+    ).toEqual([
+      ["S", "VARIANT", 0, 0],
+      ["M", "VARIANT", 30, 20_000],
+      ["L", "VARIANT", 60, 45_000],
     ]);
-    for (const s of services) {
-      expect(await prisma.resourceService.count({ where: { serviceId: s.id } })).toBe(2);
-    }
+    expect(await prisma.resourceService.count({ where: { serviceId: service!.id } })).toBe(2);
+
+    // รวมแล้วได้ 450/650/900 บาท และ 60/90/120 นาทีเท่าเดิม
+    expect(service!.options.map((o) => optionSummary(service!, o))).toEqual([
+      { durationMin: 60, priceBaht: 450 },
+      { durationMin: 90, priceBaht: 650 },
+      { durationMin: 120, priceBaht: 900 },
+    ]);
+  });
+
+  it("puifai-pet: seed ซ้ำไม่ซ้อนตัวเลือก และลบบริการ 3 ไซส์ของ seed รุ่นก่อนที่ยังไม่มีนัดออก", async () => {
+    await seedDemo(prisma);
+    const tenant = await tenantBySlug("puifai-pet");
+    const legacyId = deterministicUuid("puifai-pet/service/size-m");
+    await prisma.service.create({
+      data: { id: legacyId, tenantId: tenant.id, name: "กรูมมิ่ง ไซส์ M", durationMin: 90 },
+    });
+
+    await seedDemo(prisma);
+    await seedDemo(prisma);
+
+    expect(await prisma.service.count({ where: { tenantId: tenant.id } })).toBe(1);
+    expect(await prisma.serviceOption.count()).toBe(3);
   });
 
   it("เนื้อหา seed ใช้ข้อมูลสมมติเท่านั้น (เบอร์ 08X-555-XXXX, อีเมล example.com / .test)", async () => {

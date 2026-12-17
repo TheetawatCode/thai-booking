@@ -6,7 +6,7 @@ import { Avatar } from "@/components/Avatar";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { Skeleton } from "@/components/Skeleton";
-import { formatServiceFacts } from "@/domain/booking";
+import { formatBaht, formatServiceFacts, optionSummary } from "@/domain/booking";
 import { resolveThemeId } from "@/domain/theme";
 import { contentFor, type Hero } from "@/content/tenants";
 import { getPrisma } from "@/server/db";
@@ -89,14 +89,46 @@ async function Storefront({ params }: { params: PageProps<"/[tenant]">["params"]
           <ul className="grid gap-3 sm:grid-cols-2">
             {services.map((service) => {
               const facts = formatServiceFacts(service);
+              const variants = service.options.filter((o) => o.kind === "VARIANT");
               return (
                 <li key={service.id}>
                   <Card className="h-full">
                     <h3 className="text-base font-semibold">{service.name}</h3>
-                    <p className="text-ink-muted text-sm">
-                      {facts.duration}
-                      {facts.price ? ` · ${facts.price}` : ""}
-                    </p>
+                    {variants.length > 0 ? (
+                      <>
+                        <p className="text-ink-muted text-sm">
+                          {facts.price ? `เริ่มต้น ${facts.price}` : "เลือกขนาด"}
+                        </p>
+                        <ul className="mt-2 space-y-1 text-sm">
+                          {variants.map((option) => {
+                            const summary = optionSummary(
+                              {
+                                ...service,
+                                priceSatang:
+                                  service.priceBaht === null ? null : service.priceBaht * 100,
+                              },
+                              option,
+                            );
+                            return (
+                              <li key={option.id} className="flex justify-between gap-3">
+                                <span className="font-medium">ไซส์ {option.label}</span>
+                                <span className="text-ink-muted">
+                                  {summary.durationMin} นาที
+                                  {summary.priceBaht === null
+                                    ? ""
+                                    : ` · ${formatBaht(summary.priceBaht)}`}
+                                </span>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </>
+                    ) : (
+                      <p className="text-ink-muted text-sm">
+                        {facts.duration}
+                        {facts.price ? ` · ${facts.price}` : ""}
+                      </p>
+                    )}
                   </Card>
                 </li>
               );

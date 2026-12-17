@@ -41,9 +41,10 @@ const SHOPS = [
     displayFont: /Kanit/i,
     label: "ช่างกรูม",
     services: [
-      ["กรูมมิ่ง ไซส์ S", "60 นาที", "450 บาท"],
-      ["กรูมมิ่ง ไซส์ M", "90 นาที", "650 บาท"],
-      ["กรูมมิ่ง ไซส์ L", "120 นาที", "900 บาท"],
+      ["อาบน้ำ + ตัดขน", "เริ่มต้น 450 บาท"],
+      ["ไซส์ S", "60 นาที", "450 บาท"],
+      ["ไซส์ M", "90 นาที", "650 บาท"],
+      ["ไซส์ L", "120 นาที", "900 บาท"],
     ],
     people: [],
   },
@@ -157,8 +158,20 @@ test("สลับร้านแล้วธีมเปลี่ยนจร�
   expect(colors[1]).not.toBe(colors[2]);
 });
 
-test("slug ที่ไม่มีร้านแสดงหน้าไม่พบร้านที่บอกทางกลับ", async ({ page }) => {
-  await page.goto("/no-such-shop");
+test("slug ที่ไม่มีร้านได้ HTTP 404 พร้อมหน้าไม่พบร้านที่บอกทางกลับ และไม่ให้ index", async ({ page }) => {
+  const response = await page.goto("/no-such-shop");
+  expect(response?.status()).toBe(404);
   await expect(page.getByRole("heading", { name: "ไม่พบร้านนี้" })).toBeVisible();
   await expect(page.getByRole("link", { name: "กลับไปเลือกร้าน" })).toHaveAttribute("href", "/");
+  await expect(page.locator('meta[name="robots"]').first()).toHaveAttribute("content", /noindex/);
+  await expectNoSeriousAxeViolations(page);
+});
+
+test("หน้าย่อยของร้านที่ไม่มีอยู่ก็ได้ HTTP 404", async ({ request }) => {
+  expect((await request.get("/no-such-shop/book")).status()).toBe(404);
+});
+
+test("เส้นทางสงวน (/about) และไฟล์ใน public ไม่ถูกตีเป็นร้าน", async ({ request }) => {
+  expect((await request.get("/about")).status()).toBe(200);
+  expect((await request.get("/tenants/lawan-atelier/lawan-og.jpg")).status()).toBe(200);
 });

@@ -84,6 +84,14 @@ describe("ข้อมูลของร้านแยกกัน (CLAUDE.md �
     const a = await createSalon(prisma, "shop-a");
     const [service] = await listServices(prisma, a.tenantId);
     expect(service?.priceBaht).toBe(300);
+    expect(service?.options).toEqual([
+      expect.objectContaining({
+        label: "ผมยาว",
+        kind: "VARIANT",
+        extraDurationMin: 30,
+        priceDeltaSatang: 0,
+      }),
+    ]);
     expect(service?.durationMin).toBe(60);
   });
 });

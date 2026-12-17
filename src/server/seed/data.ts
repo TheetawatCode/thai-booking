@@ -8,11 +8,21 @@ export interface ResourceSeed {
   kind: "PERSON" | "ROOM" | "COURT" | "BAY";
 }
 
+export interface OptionSeed {
+  label: string;
+  kind: "VARIANT" | "ADDON";
+  extraDurationMin: number;
+  /** VARIANT = ส่วนต่างจากราคาฐาน, ADDON = ราคาที่บวกเพิ่ม (บาท) */
+  priceDeltaBaht: number;
+}
+
 export interface ServiceSeed {
   key: string;
   name: string;
   durationMin: number;
   priceBaht: number;
+  bufferAfterMin?: number;
+  options?: OptionSeed[];
   mode?: "FIXED" | "MULTI_SLOT";
   slotStepMin?: number;
   maxSlots?: number;
@@ -130,24 +140,17 @@ export const TENANTS: TenantSeed[] = [
     ],
     services: [
       {
-        key: "size-s",
-        name: "กรูมมิ่ง ไซส์ S",
+        key: "wash-trim",
+        name: "อาบน้ำ + ตัดขน",
         durationMin: 60,
         priceBaht: 450,
-        resources: ["nun", "biw"],
-      },
-      {
-        key: "size-m",
-        name: "กรูมมิ่ง ไซส์ M",
-        durationMin: 90,
-        priceBaht: 650,
-        resources: ["nun", "biw"],
-      },
-      {
-        key: "size-l",
-        name: "กรูมมิ่ง ไซส์ L",
-        durationMin: 120,
-        priceBaht: 900,
+        bufferAfterMin: 15,
+        // ขนาดน้อง: ราคารวม S/M/L = 450/650/900 บาท ระยะเวลา 60/90/120 นาที
+        options: [
+          { label: "S", kind: "VARIANT", extraDurationMin: 0, priceDeltaBaht: 0 },
+          { label: "M", kind: "VARIANT", extraDurationMin: 30, priceDeltaBaht: 200 },
+          { label: "L", kind: "VARIANT", extraDurationMin: 60, priceDeltaBaht: 450 },
+        ],
         resources: ["nun", "biw"],
       },
     ],
@@ -161,3 +164,8 @@ export const DEMO_ACCOUNTS = {
   owner: { email: "owner@demo.thai-booking.test", name: "เจ้าของร้านสาธิต", role: "OWNER" },
   staff: { email: "staff@demo.thai-booking.test", name: "พนักงานสาธิต", role: "STAFF" },
 } as const;
+
+/** key ของบริการใน seed รุ่นก่อน (กรูมมิ่ง 3 ไซส์แยกบริการ) ลบทิ้งถ้ายังไม่มีนัดอ้างถึง */
+export const LEGACY_SERVICE_KEYS: Record<string, string[]> = {
+  "puifai-pet": ["size-s", "size-m", "size-l"],
+};

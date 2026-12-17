@@ -82,7 +82,8 @@ Tenant        id, slug, name, themeKey, timezone('Asia/Bangkok'), resourceLabel(
 Resource      id, tenantId, name, kind(PERSON|ROOM|COURT|BAY), avatarStyle, isActive, sortOrder
 Service       id, tenantId, name, description, durationMin, bufferAfterMin, priceSatang?,
               mode(FIXED|MULTI_SLOT), slotStepMin, maxSlots?, isActive
-ServiceOption id, serviceId, label('S'|'M'|'L'|'ต่อเจล'…), extraDurationMin, kind(VARIANT|ADDON)
+ServiceOption id, serviceId, label('S'|'M'|'L'|'ต่อเจล'…), extraDurationMin, priceDeltaSatang(int, default 0), kind(VARIANT|ADDON)
+              -- ราคารวม = priceSatang ของบริการ + Σ priceDeltaSatang ของตัวเลือกที่เลือก (VARIANT = ส่วนต่างจากราคาฐาน, ADDON = ราคาที่บวกเพิ่ม)
 ResourceService  resourceId, serviceId            -- resource ไหนทำบริการไหนได้
 WorkingHours  id, tenantId, resourceId?, weekday(0-6), opensAt('10:00'), closesAt('20:00'),
               breakStart?, breakEnd?              -- resourceId=null คือเวลาของร้าน

@@ -2,7 +2,13 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { hashPassword } from "@/server/auth/password";
 import { parseBookingPolicy } from "@/server/booking";
 
-import { DEMO_ACCOUNTS, DEMO_PASSWORD, TENANTS, type TenantSeed } from "./data";
+import {
+  DEMO_ACCOUNTS,
+  DEMO_PASSWORD,
+  LEGACY_SERVICE_KEYS,
+  TENANTS,
+  type TenantSeed,
+} from "./data";
 import { deterministicUuid } from "./ids";
 
 export { DEMO_ACCOUNTS, DEMO_PASSWORD } from "./data";
@@ -39,7 +45,7 @@ async function seedTenant(prisma: PrismaClient, t: TenantSeed): Promise<string> 
       tenantId,
       name: s.name,
       durationMin: s.durationMin,
-      bufferAfterMin: 0,
+      bufferAfterMin: s.bufferAfterMin ?? 0,
       priceSatang: s.priceBaht * 100,
       mode: s.mode ?? "FIXED",
       slotStepMin: s.slotStepMin ?? null,
@@ -47,6 +53,21 @@ async function seedTenant(prisma: PrismaClient, t: TenantSeed): Promise<string> 
       isActive: true,
     };
     await prisma.service.upsert({ where: { id }, create: { id, ...data }, update: data });
+    for (const o of s.options ?? []) {
+      const optionId = deterministicUuid(`${t.slug}/service/${s.key}/option/${o.label}`);
+      const optionData = {
+        serviceId: id,
+        label: o.label,
+        kind: o.kind,
+        extraDurationMin: o.extraDurationMin,
+        priceDeltaSatang: o.priceDeltaBaht * 100,
+      };
+      await prisma.serviceOption.upsert({
+        where: { id: optionId },
+        create: { id: optionId, ...optionData },
+        update: optionData,
+      });
+    }
     for (const key of s.resources) {
       const resourceId = resourceIds.get(key);
       if (!resourceId) throw new Error(`seed ${t.slug}: บริการ ${s.key} อ้าง resource ${key} ที่ไม่มี`);
@@ -57,6 +78,13 @@ async function seedTenant(prisma: PrismaClient, t: TenantSeed): Promise<string> 
       });
     }
   }
+
+  const legacyIds = (LEGACY_SERVICE_KEYS[t.slug] ?? []).map((key) =>
+    deterministicUuid(`${t.slug}/service/${key}`),
+  );
+  await prisma.service.deleteMany({
+    where: { id: { in: legacyIds }, tenantId, bookings: { none: {} } },
+  });
 
   for (const weekday of t.hours.weekdays) {
     const id = deterministicUuid(`${t.slug}/hours/${weekday}`);

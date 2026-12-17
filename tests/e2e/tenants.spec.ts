@@ -202,6 +202,17 @@ test.describe("หน้าร้านตามแบบที่เลือ�
       await expect(page.getByRole("columnheader", { name: `คอร์ต ${n}` })).toBeVisible();
     }
     await expect(page.getByText("แตะช่องว่างติดกันเพื่อจองได้สูงสุด 3 ชั่วโมง")).toBeVisible();
+    // ปุ่มทุกช่องมีชื่อสำหรับโปรแกรมอ่านหน้าจอครบ: คอร์ต + เวลา + สถานะ (ไม่มีช่องที่อ่านได้แค่ "ว่าง")
+    const grid = page.getByRole("table");
+    const all = grid.getByRole("button");
+    await expect(all.first()).toBeVisible();
+    const total = await all.count();
+    expect(total).toBeGreaterThanOrEqual(4);
+    // นับจากชื่อที่เบราว์เซอร์คำนวณจริง (accessible name) ต้องครบทุกปุ่ม
+    const named = grid.getByRole("button", {
+      name: /^คอร์ต [1-4] เวลา \d\d:\d\d (ว่าง|เต็ม|ปิด|เลือก)$/,
+    });
+    await expect(named).toHaveCount(total);
     // ทุกช่องมีทั้งคำกำกับและเป็นปุ่มที่กดได้ ≥ 44px
     const first = page.getByRole("button", { name: /^คอร์ต 1 เวลา \d\d:\d\d (ว่าง|เต็ม)$/ }).first();
     await expect(first).toContainText(/ว่าง|เต็ม/);

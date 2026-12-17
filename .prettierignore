@@ -7,3 +7,6 @@ test-results/
 docs/
 CLAUDE.md
 AGENTS.md
+
+# สร้างอัตโนมัติจาก docs/design/tokens.json (pnpm themes:build)
+src/themes/

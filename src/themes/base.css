@@ -1,0 +1,43 @@
+/* สร้างจาก docs/design/tokens.json ด้วย pnpm themes:build ห้ามแก้ด้วยมือ */
+@theme {
+  /* ปิดพาเลตสีของ Tailwind ใช้ได้แต่ token เชิงความหมายด้านล่าง */
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-pill: 999px;
+  --spacing-hit-min: 44px;
+  --container-phone-width: 390px;
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-hairline: var(--hairline);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-brand: var(--brand);
+  --color-on-brand: var(--on-brand);
+  --color-brand-tint: var(--brand-tint);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-slot-free: var(--slot-free);
+  --color-on-slot-free: var(--on-slot-free);
+  --color-slot-taken: var(--slot-taken);
+  --color-on-slot-taken: var(--on-slot-taken);
+  --color-focus: var(--focus);
+  --color-success: var(--success);
+  --color-success-tint: var(--success-tint);
+  --color-warning: var(--warning);
+  --color-warning-tint: var(--warning-tint);
+  --color-danger: var(--danger);
+  --color-danger-tint: var(--danger-tint);
+  --color-demo-banner: var(--demo-banner);
+  --radius-button: var(--shape-button);
+  --radius-card: var(--shape-card);
+  --font-body: var(--theme-font-body);
+  --font-display: var(--theme-font-display);
+}

@@ -24,6 +24,8 @@ export interface ServiceView {
   slotStepMin: number | null;
   /** ตัวเลือกของบริการ (ขนาด ฯลฯ) เรียงตามระยะเวลาที่เพิ่มแล้วราคา */
   options: OptionView[];
+  /** resource ที่ทำบริการนี้ได้ (เฉพาะที่เปิดใช้งาน) */
+  resourceIds: string[];
 }
 
 export interface OptionView {
@@ -65,6 +67,10 @@ export async function listServices(prisma: PrismaClient, tenantId: string): Prom
     where: { tenantId, isActive: true },
     include: {
       options: { orderBy: [{ extraDurationMin: "asc" }, { priceDeltaSatang: "asc" }] },
+      resources: {
+        where: { resource: { isActive: true, tenantId } },
+        select: { resourceId: true },
+      },
     },
     orderBy: [{ priceSatang: "asc" }, { name: "asc" }],
   });
@@ -77,6 +83,7 @@ export async function listServices(prisma: PrismaClient, tenantId: string): Prom
     mode: s.mode,
     maxSlots: s.maxSlots,
     slotStepMin: s.slotStepMin,
+    resourceIds: s.resources.map((r) => r.resourceId),
     options: s.options.map((o) => ({
       id: o.id,
       label: o.label,

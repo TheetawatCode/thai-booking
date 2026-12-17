@@ -2,6 +2,7 @@ import type { BookingPolicy } from "@/domain/booking";
 import {
   addDays,
   bangkokDateKey,
+  dateRange,
   getAvailableSlots,
   nearestStarts,
   startOfDay,
@@ -194,5 +195,59 @@ export async function findAlternatives(
   return nearestStarts(candidates, target, count).map((c) => ({
     startsAt: c.start,
     endsAt: c.end,
+  }));
+}
+
+// ---------------------------------------------------------------------------
+// เวลาว่างหลายวันในคำขอเดียว (หน้าจอง/หน้าร้าน)
+// ---------------------------------------------------------------------------
+
+export interface AvailabilityChoice {
+  slots: number;
+  end: Date;
+  resourceIds: string[];
+}
+
+export interface AvailabilitySlot {
+  start: Date;
+  choices: AvailabilityChoice[];
+}
+
+export interface DayAvailability {
+  /** "วันที่เปิด" ในเขตเวลาร้าน (ช่วงหลังเที่ยงคืนนับเป็นของวันนี้) */
+  date: DateKey;
+  /** จุดเริ่มที่ว่างจริง (หักนัดที่มีผลแล้ว) */
+  slots: AvailabilitySlot[];
+  /** จุดเริ่มที่ร้านเปิดให้จองโดยไม่นับนัดเดิม ใช้แสดงช่อง "เต็ม" ในตารางคอร์ต */
+  open: { start: Date; resourceIds: string[] }[];
+}
+
+/** เวลาว่าง `count` วันตั้งแต่ `from` โหลดตารางครั้งเดียวแล้วคำนวณทีละวันด้วย Time Engine */
+export async function listDays(
+  prisma: PrismaClient,
+  ctx: ServiceContext,
+  req: SlotRequest,
+  from: DateKey,
+  count: number,
+  now: Date,
+  withOpen = true,
+): Promise<DayAvailability[]> {
+  const schedule = await loadSchedule(prisma, ctx, from, addDays(from, count - 1), undefined);
+  return dateRange(from, count).map((date) => ({
+    date,
+    slots: slotsOf(ctx, req, schedule, date, now).map((slot) => ({
+      start: slot.start,
+      choices: slot.choices.map((c) => ({
+        slots: c.slots,
+        end: c.end,
+        resourceIds: c.resourceIds,
+      })),
+    })),
+    open: withOpen
+      ? slotsOf(ctx, req, schedule, date, now, true).map((slot) => ({
+          start: slot.start,
+          resourceIds: slot.choices[0]?.resourceIds ?? [],
+        }))
+      : [],
   }));
 }

@@ -113,8 +113,10 @@ for (const shop of SHOPS) {
 
     test("แสดงบริการ ระยะเวลา ราคา และรายชื่อ" + shop.label, async ({ page }) => {
       await page.goto(`/${shop.slug}`);
+      // ชื่อบริการอาจซ้ำกับความถนัดของสไตลิสต์ จึงดูเฉพาะส่วน "บริการ"
+      const list = shop.services.length > 0 ? page.getByRole("region", { name: "บริการ" }) : page;
       for (const [name, ...facts] of shop.services) {
-        const item = page.getByRole("listitem").filter({ hasText: name });
+        const item = list.getByRole("listitem").filter({ hasText: name });
         await expect(item.first()).toBeVisible();
         for (const fact of facts) await expect(item.first()).toContainText(fact);
       }

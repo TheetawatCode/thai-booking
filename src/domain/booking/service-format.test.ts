@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatBaht, formatServiceFacts, initialsOf } from "./service-format";
+import { formatBaht, formatDuration, formatServiceFacts, initialsOf } from "./service-format";
 
 describe("formatBaht", () => {
   it("ราคาเป็นบาทเต็ม คั่นหลักพัน ไม่มีทศนิยม", () => {
@@ -79,5 +79,19 @@ describe("initialsOf", () => {
     ["คุณ", "?"],
   ])("อักษรย่อของ %j คือ %j", (name, expected) => {
     expect(initialsOf(name)).toBe(expected);
+  });
+});
+
+describe("formatDuration", () => {
+  it("บริการทั่วไปแสดงเป็นนาที แม้ครบชั่วโมง (กรูมมิ่งไซส์ L = 120 นาที)", () => {
+    expect(formatDuration(120)).toBe("120 นาที");
+    expect(formatDuration(45)).toBe("45 นาที");
+  });
+
+  it("เช่าเป็นช่วงแสดงเป็นชั่วโมงเมื่อลงตัว และกลับไปใช้นาทีเมื่อไม่ลงตัว", () => {
+    expect(formatDuration(60, true)).toBe("1 ชั่วโมง");
+    expect(formatDuration(120, true)).toBe("2 ชั่วโมง");
+    expect(formatDuration(90, true)).toBe("90 นาที");
+    expect(formatDuration(30, true)).toBe("30 นาที");
   });
 });

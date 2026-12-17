@@ -54,3 +54,12 @@ export function initialsOf(name: string): string {
   ][0];
   return first === undefined ? "?" : first.toLocaleUpperCase("th-TH");
 }
+
+/**
+ * ระยะเวลาของนัด: บริการแบบเช่าเป็นช่วง (คอร์ต) แสดงเป็นชั่วโมงเมื่อลงตัว เช่น "2 ชั่วโมง"
+ * บริการอื่นแสดงเป็นนาที เช่น "120 นาที"
+ */
+export function formatDuration(minutes: number, preferHours = false): string {
+  if (preferHours && minutes >= 60 && minutes % 60 === 0) return `${minutes / 60} ชั่วโมง`;
+  return `${minutes} นาที`;
+}

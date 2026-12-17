@@ -34,7 +34,7 @@ describe("bookingQuote", () => {
   });
 
   it("MULTI_SLOT ที่ไม่ตั้ง slotStepMin ใช้ durationMin เป็นความยาวต่อช่วง", () => {
-    const { slotStepMin: _unused, ...noStep } = COURT;
+    const noStep = { durationMin: 60, priceSatang: 18_000, mode: "MULTI_SLOT" as const };
     expect(bookingQuote(noStep, [], 2).durationMin).toBe(120);
   });
 

@@ -83,7 +83,7 @@ describe("initialsOf", () => {
 });
 
 describe("formatDuration", () => {
-  it("บริการทั่วไปแสดงเป็นนาที แม้ครบชั่วโมง (กรูมมิ่งไซส์ L = 120 นาที)", () => {
+  it("บริการทั่วไปแสดงเป็นนาที แม้ครบชั่วโมง (กรูมมิ่งขนาด L = 120 นาที)", () => {
     expect(formatDuration(120)).toBe("120 นาที");
     expect(formatDuration(45)).toBe("45 นาที");
   });

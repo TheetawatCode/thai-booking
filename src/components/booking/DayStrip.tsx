@@ -2,10 +2,10 @@
 
 import { formatDayChip } from "@/domain/time";
 
-import { hasSlots, type DayDTO } from "./availability";
+import { hasSlots, isClosed, type DayDTO } from "./availability";
 
 /**
- * แถบเลือกวัน 14 วัน (เลื่อนแนวนอนบนมือถือ) แต่ละปุ่มบอกด้วยคำว่า "ว่าง"/"ไม่ว่าง" ไม่ใช้สีอย่างเดียว
+ * แถบเลือกวัน 14 วัน (เลื่อนแนวนอนบนมือถือ) แต่ละปุ่มบอกด้วยคำว่า "ว่าง" (มีเวลา) "ไม่ว่าง" (เปิดแต่เต็ม) หรือ "ปิด" (ปิดทั้งวัน) ไม่ใช้สีอย่างเดียว
  * data-has-slots ใช้ในเทสต์และหน้าร้านเพื่อรู้ว่าวันนั้นมีเวลาให้จองหรือไม่
  */
 export function DayStrip({
@@ -28,6 +28,7 @@ export function DayStrip({
       <div className="flex gap-2">
         {days.map((day) => {
           const free = hasSlots(day, resourceId);
+          const closed = !free && isClosed(day, resourceId);
           const isSelected = day.date === selected;
           const shape = variant === "pill" ? "rounded-pill" : "rounded-sm";
           const tone = isSelected
@@ -40,6 +41,7 @@ export function DayStrip({
               data-testid="day-chip"
               data-date={day.date}
               data-has-slots={free ? "true" : "false"}
+              data-closed={closed ? "true" : "false"}
               aria-pressed={isSelected}
               onClick={() => onSelect(day.date)}
               className={`min-h-hit-min min-w-hit-min ${shape} flex shrink-0 flex-col items-center justify-center border px-3 py-1 leading-tight ${tone}`}
@@ -47,7 +49,7 @@ export function DayStrip({
               <span className="text-base font-medium whitespace-nowrap">
                 {formatDayChip(day.date, today)}
               </span>
-              <span className="text-xs">{free ? "ว่าง" : "ไม่ว่าง"}</span>
+              <span className="text-xs">{free ? "ว่าง" : closed ? "ปิด" : "ไม่ว่าง"}</span>
             </button>
           );
         })}

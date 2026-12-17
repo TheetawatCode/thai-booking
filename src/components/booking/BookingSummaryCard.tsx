@@ -13,6 +13,8 @@ export interface SummaryData {
   slots: number;
   contactName?: string;
   contactPhone?: string;
+  /** เวลาที่เลือกไว้ถูกจองไปแล้ว: แสดง "เลือกเวลาใหม่" แทนเวลาเดิม */
+  timeTaken?: boolean;
 }
 
 export function quoteOf(data: Pick<SummaryData, "service" | "options" | "slots">) {
@@ -21,7 +23,7 @@ export function quoteOf(data: Pick<SummaryData, "service" | "options" | "slots">
 }
 
 export function optionName(option: Pick<FlowOption, "label" | "kind">): string {
-  return option.kind === "VARIANT" ? `ไซส์ ${option.label}` : option.label;
+  return option.kind === "VARIANT" ? `ขนาด ${option.label}` : option.label;
 }
 
 const ROW = "flex justify-between gap-4 border-b border-hairline py-2 last:border-b-0";
@@ -38,13 +40,16 @@ export function BookingSummaryCard({ data }: { data: SummaryData }) {
     rows.push(["บริการ", [data.service.name, ...extras].join(" · ")]);
   }
   if (data.resourceName) rows.push([data.resourceLabel, data.resourceName]);
-  if (start && end) {
+  if (data.timeTaken) {
+    rows.push(["วันและเวลา", "เลือกเวลาใหม่"]);
+  } else if (start && end) {
     rows.push([
       "วันและเวลา",
       `${formatThaiDate(start)} · ${formatThaiTime(start)}–${formatThaiTime(end)}`,
     ]);
   }
-  if (quote && start) rows.push(["ระยะเวลา", formatDuration(quote.durationMin, hours)]);
+  if (quote && start && !data.timeTaken)
+    rows.push(["ระยะเวลา", formatDuration(quote.durationMin, hours)]);
   if (quote?.totalPriceSatang != null) {
     rows.push(["ราคา", formatBaht(Math.round(quote.totalPriceSatang / 100))]);
   }

@@ -56,7 +56,7 @@ describe("getAvailability", () => {
     expect(first.start.toISOString()).toBe(instantAt("2027-01-10", "12:00").toISOString());
   });
 
-  it("ตัวเลือกไซส์ L ทำให้จุดเริ่มสุดท้ายของวันเร็วขึ้น (120 นาทีต้องจบก่อนปิด 19:00)", async () => {
+  it("ตัวเลือกขนาด L ทำให้จุดเริ่มสุดท้ายของวันเร็วขึ้น (120 นาทีต้องจบก่อนปิด 19:00)", async () => {
     const service = await serviceOf("puifai-pet");
     const large = service.options.find((o) => o.label === "L")!;
     const result = await getAvailability(deps, {

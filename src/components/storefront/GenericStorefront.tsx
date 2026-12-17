@@ -73,7 +73,7 @@ export function GenericStorefront({
                           );
                           return (
                             <li key={option.id} className="flex justify-between gap-3">
-                              <span className="font-medium">ไซส์ {option.label}</span>
+                              <span className="font-medium">ขนาด {option.label}</span>
                               <span className="text-ink-muted">
                                 {summary.durationMin} นาที
                                 {summary.priceBaht === null

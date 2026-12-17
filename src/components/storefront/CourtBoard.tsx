@@ -218,29 +218,31 @@ export function CourtBoard({
       </div>
 
       <div
-        data-testid="court-summary"
-        className="bg-surface border-hairline sticky bottom-0 mt-6 flex items-center gap-3 border-t px-5 pt-3 pb-5"
+        data-testid="sticky-bar"
+        className="bg-surface border-hairline sticky bottom-0 mt-6 border-t"
       >
-        <div className="flex-1">
-          {court && start && end && quote ? (
-            <>
-              <p className="font-medium">
-                {court.name} · {formatThaiTime(start)}–{formatThaiTime(end)}
-              </p>
-              <p className="text-ink-muted text-sm">
-                {formatDuration(quote.durationMin, true)}
-                {price}
-              </p>
-            </>
+        <div data-testid="court-summary" className="flex items-center gap-3 px-5 pt-3 pb-5">
+          <div className="flex-1">
+            {court && start && end && quote ? (
+              <>
+                <p className="font-medium">
+                  {court.name} · {formatThaiTime(start)}–{formatThaiTime(end)}
+                </p>
+                <p className="text-ink-muted text-sm">
+                  {formatDuration(quote.durationMin, true)}
+                  {price}
+                </p>
+              </>
+            ) : (
+              <p className="text-ink-muted">แตะช่องว่างเพื่อเลือกคอร์ตและเวลา</p>
+            )}
+          </div>
+          {bookHref ? (
+            <ButtonLink href={bookHref}>จองเลย</ButtonLink>
           ) : (
-            <p className="text-ink-muted">แตะช่องว่างเพื่อเลือกคอร์ตและเวลา</p>
+            <Button disabled>จองเลย</Button>
           )}
         </div>
-        {bookHref ? (
-          <ButtonLink href={bookHref}>จองเลย</ButtonLink>
-        ) : (
-          <Button disabled>จองเลย</Button>
-        )}
       </div>
     </>
   );

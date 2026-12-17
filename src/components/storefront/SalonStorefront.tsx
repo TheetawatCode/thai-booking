@@ -130,7 +130,10 @@ export function SalonStorefront({
         </ul>
       </section>
 
-      <div className="bg-canvas border-hairline sticky bottom-0 mt-8 flex flex-col gap-2 border-t px-6 pt-4 pb-6">
+      <div
+        data-testid="sticky-bar"
+        className="bg-canvas border-hairline sticky bottom-0 mt-8 flex flex-col gap-2 border-t px-6 pt-4 pb-6"
+      >
         <ButtonLink href={`/${tenant.slug}/book`} className="tracking-widest">
           จองเวลา
         </ButtonLink>

@@ -60,7 +60,7 @@ export function PetSizePicker({
               </span>
               <span className="flex flex-1 flex-col">
                 <span className="font-semibold">
-                  <span className="sr-only">ไซส์ {size.label} </span>
+                  <span className="sr-only">ขนาด {size.label} </span>
                   {size.name}
                 </span>
                 <span className="text-ink-muted text-sm">{size.hint}</span>
@@ -78,13 +78,13 @@ export function PetSizePicker({
 
       {current ? (
         <p data-testid="size-summary" aria-live="polite" className="mt-4 font-medium">
-          ไซส์ {current.label} ({current.name}) ·{" "}
+          ขนาด {current.label} ({current.name}) ·{" "}
           {current.priceBaht === null ? "" : `${formatBaht(current.priceBaht)} · `}
           {formatDuration(current.durationMin)}
         </p>
       ) : null}
 
-      <div className="bg-canvas sticky bottom-0 mt-4 pt-3 pb-6">
+      <div data-testid="sticky-bar" className="bg-canvas sticky bottom-0 mt-4 pt-3 pb-6">
         <ButtonLink
           className="w-full"
           href={`/${tenantSlug}/book?service=${serviceId}${picked ? `&options=${picked}` : ""}`}

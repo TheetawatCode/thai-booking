@@ -11,7 +11,7 @@ const COURT = {
 };
 
 describe("bookingQuote", () => {
-  it("กรูมมิ่งไซส์ L (+60 นาที, +450 บาท) = 120 นาที 900 บาท", () => {
+  it("กรูมมิ่งขนาด L (+60 นาที, +450 บาท) = 120 นาที 900 บาท", () => {
     expect(bookingQuote(GROOM, [{ extraDurationMin: 60, priceDeltaSatang: 45_000 }])).toEqual({
       durationMin: 120,
       totalPriceSatang: 90_000,

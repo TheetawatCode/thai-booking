@@ -51,6 +51,8 @@ test.describe("จองร้านซาลอน LAWAN ATELIER", () => {
     await expect(page.getByTestId("booking-detail")).toContainText("ทำสีบาลายาจ");
     await expect(page.getByTestId("booking-detail")).toContainText("คุณพลอย");
     await expect(page.getByTestId("booking-detail")).toContainText("4,500 บาท");
+    await expect(page.getByTestId("booking-detail")).toContainText("สไตลิสต์");
+    await expect(page.getByTestId("booking-detail")).not.toContainText("ผู้ให้บริการ");
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
     await expectNoSeriousAxeViolations(page);
   });
@@ -90,8 +92,12 @@ test.describe("จองร้านซาลอน LAWAN ATELIER", () => {
     await next(page);
 
     // ร้านปิดวันจันทร์ ใน 14 วันต้องมีวันจันทร์อย่างน้อยหนึ่งวัน
-    const closed = dayChips(page).and(page.locator('[data-has-slots="false"]'));
+    const closed = dayChips(page).and(page.locator('[data-closed="true"]'));
     await expect(closed.first()).toBeVisible();
+    // วันที่ร้านปิดทั้งวันเขียนว่า "ปิด" แยกจาก "ไม่ว่าง" (เปิดแต่เต็ม)
+    await expect(closed.first()).toContainText("ปิด");
+    await expect(closed.first()).not.toContainText("ไม่ว่าง");
+    await expect(closed.first()).toHaveAttribute("data-has-slots", "false");
     await closed.first().click();
     const closedDate = await closed.first().getAttribute("data-date");
 
@@ -178,6 +184,8 @@ test.describe("จองคอร์ตแบดมินตัน (คอร์
     await expectBookingDone(page, "court-one");
     await expect(page.getByTestId("booking-detail")).toContainText("2 ชั่วโมง");
     await expect(page.getByTestId("booking-detail")).toContainText("360 บาท");
+    await expect(page.getByTestId("booking-detail")).toContainText("คอร์ต");
+    await expect(page.getByTestId("booking-detail")).not.toContainText("ผู้ให้บริการ");
     await expectNoSeriousAxeViolations(page);
   });
 
@@ -203,19 +211,19 @@ test.describe("จองคอร์ตแบดมินตัน (คอร์
 });
 
 test.describe("จองกรูมมิ่ง (ปุยฝ้าย)", () => {
-  test("เลือกไซส์ L จากหน้าร้านแล้วเห็นราคา 900 บาท 120 นาที และจองสำเร็จ", async ({ page }, testInfo) => {
+  test("เลือกขนาด L จากหน้าร้านแล้วเห็นราคา 900 บาท 120 นาที และจองสำเร็จ", async ({ page }, testInfo) => {
     const lane = laneFor(testInfo, 0);
     await page.goto("/puifai-pet");
     await expect(page.getByRole("heading", { level: 2, name: "น้องตัวประมาณไหน?" })).toBeVisible();
 
-    const sizeL = page.getByRole("radio", { name: /ไซส์ L/ });
+    const sizeL = page.getByRole("radio", { name: /ขนาด L/ });
     await sizeL.check();
     await expect(page.getByTestId("size-summary")).toContainText("900 บาท");
     await expect(page.getByTestId("size-summary")).toContainText("120 นาที");
     await expectNoSeriousAxeViolations(page);
     await page.getByRole("link", { name: /เลือกเวลาสำหรับน้องตัวใหญ่/ }).click();
 
-    // ไซส์ถูกเลือกมาแล้ว: ข้ามขั้นบริการ ไปขั้นเลือกช่างกรูม
+    // ขนาดถูกเลือกมาแล้ว: ข้ามขั้นบริการ ไปขั้นเลือกช่างกรูม
     await expectStep(page, "เลือกช่างกรูม");
     await page.getByRole("radio", { name: "ไม่ระบุช่างกรูม" }).check();
     await next(page);
@@ -229,9 +237,12 @@ test.describe("จองกรูมมิ่ง (ปุยฝ้าย)", () =>
     await confirm(page);
 
     await expectBookingDone(page, "puifai-pet");
-    await expect(page.getByTestId("booking-detail")).toContainText("ไซส์ L");
+    await expect(page.getByTestId("booking-detail")).toContainText("ขนาด L");
     await expect(page.getByTestId("booking-detail")).toContainText("900 บาท");
     await expect(page.getByTestId("booking-detail")).toContainText("120 นาที");
+    await expect(page.getByTestId("booking-detail")).toContainText("ช่างกรูม");
+    await expect(page.getByTestId("booking-detail")).not.toContainText("ผู้ให้บริการ");
+    await expect(page.locator("body")).not.toContainText("ไซส์");
     await expectNoSeriousAxeViolations(page);
   });
 });
@@ -239,7 +250,7 @@ test.describe("จองกรูมมิ่ง (ปุยฝ้าย)", () =>
 test.describe("state ของหน้าจอง", () => {
   async function toTimeStep(page: import("@playwright/test").Page) {
     await page.goto("/puifai-pet/book");
-    await page.getByRole("radio", { name: /ไซส์ S/ }).check();
+    await page.getByRole("radio", { name: /ขนาด S/ }).check();
     await next(page);
     await page.getByRole("radio", { name: "ไม่ระบุช่างกรูม" }).check();
   }
@@ -298,7 +309,7 @@ test.describe("SLOT_TAKEN: ช่วงเวลาเพิ่งถูกจ�
     name: string,
   ) {
     await page.goto("/puifai-pet/book");
-    await page.getByRole("radio", { name: /ไซส์ S/ }).check();
+    await page.getByRole("radio", { name: /ขนาด S/ }).check();
     await next(page);
     await page.getByRole("radio", { name: "คุณบิว" }).check();
     await next(page);
@@ -334,8 +345,11 @@ test.describe("SLOT_TAKEN: ช่วงเวลาเพิ่งถูกจ�
     const alternatives = page.getByTestId("alternatives").getByRole("button");
     await expect(alternatives).toHaveCount(3);
 
-    // ข้อมูลที่กรอกยังอยู่ครบ
+    // ข้อมูลที่กรอกยังอยู่ครบ แต่เวลาเดิมใช้ไม่ได้แล้ว: สรุปบอกให้เลือกเวลาใหม่และกดยืนยันไม่ได้
     await expect(page.getByTestId("booking-summary")).toContainText("คุณทดสอบ คนที่หนึ่ง");
+    await expect(page.getByTestId("booking-summary")).toContainText("เลือกเวลาใหม่");
+    await expect(page.getByTestId("booking-summary")).not.toContainText(/\d\d:\d\d–\d\d:\d\d/);
+    await expect(page.getByRole("button", { name: "ยืนยันการจอง" })).toBeDisabled();
     await page.getByRole("button", { name: "ย้อนกลับ" }).click();
     await expect(page.getByLabel("ชื่อ-นามสกุล")).toHaveValue("คุณทดสอบ คนที่หนึ่ง");
     await expect(page.getByLabel("เบอร์โทรศัพท์")).toHaveValue("081-555-0123");
@@ -349,7 +363,9 @@ test.describe("SLOT_TAKEN: ช่วงเวลาเพิ่งถูกจ�
     await alternatives.first().click();
     await expect(taken).toHaveCount(0);
     await expect(summary).toContainText("คุณทดสอบ คนที่หนึ่ง");
+    await expect(summary).not.toContainText("เลือกเวลาใหม่");
     await expect(summary).not.toHaveText(before);
+    await expect(page.getByRole("button", { name: "ยืนยันการจอง" })).toBeEnabled();
     await confirm(page);
     await expectBookingDone(page, "puifai-pet");
   });

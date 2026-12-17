@@ -38,6 +38,12 @@ export function slotsFor(day: DayDTO, resourceId: string): SlotDTO[] {
   });
 }
 
+/** ร้านปิดทั้งวัน (ไม่มีเวลาทำการหรือวันหยุด) ต่างจากเปิดแต่เต็ม: `open` ไม่นับนัดที่มีอยู่ */
+export function isClosed(day: DayDTO, resourceId: string): boolean {
+  if (!resourceId || resourceId === "ANY") return day.open.length === 0;
+  return !day.open.some((o) => o.resourceIds.includes(resourceId));
+}
+
 export function hasSlots(day: DayDTO, resourceId: string): boolean {
   return slotsFor(day, resourceId).length > 0;
 }

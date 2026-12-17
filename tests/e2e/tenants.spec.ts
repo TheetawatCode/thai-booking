@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 const DEMO_TEXT = "เว็บไซต์สาธิต · ข้อมูลทั้งหมดเป็นข้อมูลสมมติ";
 
@@ -219,21 +219,52 @@ test.describe("หน้าร้านตามแบบที่เลือ�
     expect((await first.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
   });
 
-  test("P1: เลือกไซส์ S/M/L แล้วเห็นราคาและเวลาทันที และปุ่มจองเปลี่ยนตามไซส์", async ({ page }) => {
+  test("P1: เลือกขนาด S/M/L แล้วเห็นราคาและเวลาทันที และปุ่มจองเปลี่ยนตามขนาด", async ({ page }) => {
     await page.goto("/puifai-pet");
     const summary = page.getByTestId("size-summary");
-    // ค่าเริ่มต้นตามแบบคือไซส์ M
-    await expect(page.getByRole("radio", { name: /ไซส์ M/ })).toBeChecked();
+    // ค่าเริ่มต้นตามแบบคือขนาด M
+    await expect(page.getByRole("radio", { name: /ขนาด M/ })).toBeChecked();
     await expect(summary).toContainText("650 บาท");
     await expect(summary).toContainText("90 นาที");
     for (const [size, price, duration] of [
       ["S", "450 บาท", "60 นาที"],
       ["L", "900 บาท", "120 นาที"],
     ] as const) {
-      await page.getByRole("radio", { name: new RegExp(`ไซส์ ${size}`) }).check();
+      await page.getByRole("radio", { name: new RegExp(`ขนาด ${size}`) }).check();
       await expect(summary).toContainText(price);
       await expect(summary).toContainText(duration);
     }
     await expect(page.getByRole("link", { name: /เลือกเวลาสำหรับน้องตัวใหญ่/ })).toBeVisible();
   });
+
+  test("L1: สไตลิสต์คนที่ 3 และบริการสุดท้ายมองเห็นได้เมื่อเลื่อนดู ไม่ถูกแถบปุ่มด้านล่างบัง", async ({ page }) => {
+    await page.goto("/lawan-atelier");
+    const stylist = page.locator('li:has(a[href*="/book?resource="])').nth(2);
+    await expectClearOfStickyBar(page, stylist, "into-view");
+    const lastService = page.getByRole("region", { name: "บริการ" }).getByRole("listitem").last();
+    await expectClearOfStickyBar(page, lastService, "bottom");
+  });
+
+  test("เลื่อนลงสุดแล้วแถวเวลาสุดท้ายของตารางคอร์ตไม่ถูกแถบสรุปบัง (C1)", async ({ page }) => {
+    await page.goto("/court-one");
+    const rows = page.getByRole("table").getByRole("row");
+    await expect(rows.nth(1)).toBeVisible();
+    await expectClearOfStickyBar(page, rows.last(), "bottom");
+  });
 });
+
+async function expectClearOfStickyBar(page: Page, item: Locator, how: "bottom" | "into-view") {
+  await expect(item).toBeVisible();
+  if (how === "bottom") {
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  } else {
+    await item.scrollIntoViewIfNeeded();
+  }
+  await expect(item).toBeInViewport();
+  const bar = page.getByTestId("sticky-bar");
+  await expect(bar).toBeVisible();
+  const [i, b] = await Promise.all([item.boundingBox(), bar.boundingBox()]);
+  expect(i && b).toBeTruthy();
+  // ขอบล่างของรายการต้องอยู่เหนือขอบบนของแถบ (เผื่อเศษพิกเซล 1px)
+  expect(i!.y + i!.height).toBeLessThanOrEqual(b!.y + 1);
+}

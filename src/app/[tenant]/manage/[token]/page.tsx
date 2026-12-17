@@ -51,10 +51,10 @@ async function Summary({ params }: { params: PageProps<"/[tenant]/manage/[token]
       "บริการ",
       [
         s.serviceName,
-        ...s.options.map((o) => (o.kind === "VARIANT" ? `ไซส์ ${o.label}` : o.label)),
+        ...s.options.map((o) => (o.kind === "VARIANT" ? `ขนาด ${o.label}` : o.label)),
       ].join(" · "),
     ],
-    ["ผู้ให้บริการ", s.resourceName],
+    [s.resourceLabel, s.resourceName],
     ["วันที่", formatThaiDate(s.startsAt)],
     ["เวลา", `${formatThaiTime(s.startsAt)}–${formatThaiTime(s.endsAt)}`],
     ["ระยะเวลา", formatDuration(s.durationMin, hours)],

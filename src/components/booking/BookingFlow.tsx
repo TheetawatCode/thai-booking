@@ -172,6 +172,7 @@ export function BookingFlow({
     resourceName,
     start: selection?.start ?? null,
     slots: selection?.slots ?? 1,
+    timeTaken: problem?.kind === "taken",
     ...(step === "review" ? { contactName: contact.name.trim(), contactPhone: contact.phone } : {}),
   };
 
@@ -384,7 +385,7 @@ export function BookingFlow({
                   onChange={() => chooseVariant(o.id)}
                 >
                   <span>
-                    <span className="font-medium">ไซส์ {o.label}</span>
+                    <span className="font-medium">ขนาด {o.label}</span>
                     {note ? <span> {note.name}</span> : null}
                     {note ? (
                       <span className="text-ink-muted block text-sm">{note.hint}</span>
@@ -657,7 +658,10 @@ export function BookingFlow({
 
         {step !== "service" || service ? <BookingSummaryCard data={summary} /> : null}
 
-        <div className="bg-canvas border-hairline sticky bottom-0 -mx-5 flex flex-col gap-2 border-t px-5 py-3">
+        <div
+          data-testid="sticky-bar"
+          className="bg-canvas border-hairline sticky bottom-0 -mx-5 flex flex-col gap-2 border-t px-5 py-3"
+        >
           {!ready && hint[step] ? (
             <p id="step-hint" className="text-ink-muted text-sm">
               {hint[step]}
@@ -675,7 +679,7 @@ export function BookingFlow({
             )}
             <Button
               type="submit"
-              disabled={!ready || submitting}
+              disabled={!ready || submitting || problem?.kind === "taken"}
               aria-describedby={!ready && hint[step] ? "step-hint" : undefined}
               className="flex-1"
             >

@@ -9,6 +9,8 @@
 @layer base {
   html {
     background-color: var(--canvas);
+    /* เว้นท้ายจอเท่าความสูงแถบปุ่มที่ติดด้านล่าง (sticky) ให้รายการที่เลื่อนมาถึง/โฟกัสไม่โดนบัง */
+    scroll-padding-bottom: 9rem;
   }
 
   body {

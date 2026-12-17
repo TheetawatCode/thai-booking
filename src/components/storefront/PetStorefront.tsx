@@ -52,7 +52,7 @@ export function PetStorefront({
       return {
         id: o.id,
         label: o.label,
-        name: note?.name ?? `ไซส์ ${o.label}`,
+        name: note?.name ?? `ขนาด ${o.label}`,
         hint: note?.hint ?? "",
         durationMin: (service?.durationMin ?? 0) + o.extraDurationMin,
         priceBaht: base === null ? null : base + Math.round(o.priceDeltaSatang / 100),

@@ -7,11 +7,11 @@ describe("totalPriceSatang", () => {
     expect(totalPriceSatang(45_000, [])).toBe(45_000);
   });
 
-  it("VARIANT คือส่วนต่างจากราคาฐาน: ฐาน 450 + ไซส์ M (+200) = 650 บาท", () => {
+  it("VARIANT คือส่วนต่างจากราคาฐาน: ฐาน 450 + ขนาด M (+200) = 650 บาท", () => {
     expect(totalPriceSatang(45_000, [{ priceDeltaSatang: 20_000 }])).toBe(65_000);
   });
 
-  it("ไซส์ S (+0) ราคาเท่าฐาน และไซส์ L (+450) = 900 บาท", () => {
+  it("ขนาด S (+0) ราคาเท่าฐาน และขนาด L (+450) = 900 บาท", () => {
     expect(totalPriceSatang(45_000, [{ priceDeltaSatang: 0 }])).toBe(45_000);
     expect(totalPriceSatang(45_000, [{ priceDeltaSatang: 45_000 }])).toBe(90_000);
   });

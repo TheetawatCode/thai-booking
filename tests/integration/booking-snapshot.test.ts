@@ -43,7 +43,7 @@ async function snapshotOf(bookingId: string): Promise<Snapshot> {
 }
 
 describe("snapshot ราคาและระยะเวลาตอนจอง", () => {
-  it("กรูมมิ่งไซส์ L เก็บ 120 นาที 900 บาท (90,000 สตางค์) พร้อมตัวเลือกที่เลือก", async () => {
+  it("กรูมมิ่งขนาด L เก็บ 120 นาที 900 บาท (90,000 สตางค์) พร้อมตัวเลือกที่เลือก", async () => {
     const service = await prisma.service.findFirstOrThrow({
       where: { tenant: { slug: "puifai-pet" } },
       include: { options: true },

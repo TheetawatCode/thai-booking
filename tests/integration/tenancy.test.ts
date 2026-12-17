@@ -75,9 +75,11 @@ describe("ข้อมูลของร้านแยกกัน (CLAUDE.md �
 
     const tenants = await listTenants(prisma);
     expect(tenants.map((t) => t.slug)).toEqual(["shop-a", "shop-b"]);
+    // ส่งเฉพาะค่าที่หน้าร้านใช้ (allowAnyResource สรุปมาจาก policy) ไม่ส่ง bookingPolicy ดิบ
     expect(Object.keys(tenants[0]!).toSorted()).toEqual(
-      ["id", "name", "resourceLabel", "slug", "themeKey"].toSorted(),
+      ["allowAnyResource", "id", "name", "resourceLabel", "slug", "themeKey"].toSorted(),
     );
+    expect(tenants[0]).not.toHaveProperty("bookingPolicy");
   });
 
   it("ราคาแปลงจากสตางค์เป็นบาทเต็มสำหรับหน้าร้าน", async () => {

@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@/generated/prisma/client";
+import { parseBookingPolicy } from "@/server/booking/policy-schema";
 
 /**
  * อ่านข้อมูลร้านฝั่งลูกค้า (CLAUDE.md กฎข้อ 3): หา tenant จาก slug เท่านั้น
@@ -10,6 +11,8 @@ export interface TenantSummary {
   name: string;
   themeKey: string;
   resourceLabel: string;
+  /** ให้ลูกค้าเลือก "ไม่ระบุ" ได้หรือไม่ (bookingPolicy.allowAnyResource) */
+  allowAnyResource: boolean;
 }
 
 export interface ServiceView {
@@ -19,11 +22,14 @@ export interface ServiceView {
   durationMin: number;
   /** บาทเต็ม (เก็บเป็นสตางค์ในฐานข้อมูล) null = ไม่แสดงราคา */
   priceBaht: number | null;
+  priceSatang: number | null;
   mode: "FIXED" | "MULTI_SLOT";
   maxSlots: number | null;
   slotStepMin: number | null;
   /** ตัวเลือกของบริการ (ขนาด ฯลฯ) เรียงตามระยะเวลาที่เพิ่มแล้วราคา */
   options: OptionView[];
+  /** resource ที่ทำบริการนี้ได้ (เฉพาะที่เปิดใช้งาน) */
+  resourceIds: string[];
 }
 
 export interface OptionView {
@@ -47,17 +53,32 @@ const TENANT_SELECT = {
   name: true,
   themeKey: true,
   resourceLabel: true,
+  bookingPolicy: true,
 } as const;
+
+function toSummary(row: {
+  id: string;
+  slug: string;
+  name: string;
+  themeKey: string;
+  resourceLabel: string;
+  bookingPolicy: unknown;
+}): TenantSummary {
+  const { bookingPolicy, ...rest } = row;
+  return { ...rest, allowAnyResource: parseBookingPolicy(bookingPolicy).allowAnyResource };
+}
 
 export async function getTenantBySlug(
   prisma: PrismaClient,
   slug: string,
 ): Promise<TenantSummary | null> {
-  return prisma.tenant.findUnique({ where: { slug }, select: TENANT_SELECT });
+  const row = await prisma.tenant.findUnique({ where: { slug }, select: TENANT_SELECT });
+  return row ? toSummary(row) : null;
 }
 
 export async function listTenants(prisma: PrismaClient): Promise<TenantSummary[]> {
-  return prisma.tenant.findMany({ select: TENANT_SELECT, orderBy: { slug: "asc" } });
+  const rows = await prisma.tenant.findMany({ select: TENANT_SELECT, orderBy: { slug: "asc" } });
+  return rows.map(toSummary);
 }
 
 export async function listServices(prisma: PrismaClient, tenantId: string): Promise<ServiceView[]> {
@@ -65,6 +86,10 @@ export async function listServices(prisma: PrismaClient, tenantId: string): Prom
     where: { tenantId, isActive: true },
     include: {
       options: { orderBy: [{ extraDurationMin: "asc" }, { priceDeltaSatang: "asc" }] },
+      resources: {
+        where: { resource: { isActive: true, tenantId } },
+        select: { resourceId: true },
+      },
     },
     orderBy: [{ priceSatang: "asc" }, { name: "asc" }],
   });
@@ -74,9 +99,11 @@ export async function listServices(prisma: PrismaClient, tenantId: string): Prom
     description: s.description,
     durationMin: s.durationMin,
     priceBaht: s.priceSatang === null ? null : Math.round(s.priceSatang / 100),
+    priceSatang: s.priceSatang,
     mode: s.mode,
     maxSlots: s.maxSlots,
     slotStepMin: s.slotStepMin,
+    resourceIds: s.resources.map((r) => r.resourceId),
     options: s.options.map((o) => ({
       id: o.id,
       label: o.label,

@@ -5,6 +5,7 @@
 import { randomUUID } from "node:crypto";
 
 import {
+  bookingQuote,
   canCancel,
   canReschedule,
   orderAnyCandidates,
@@ -29,6 +30,7 @@ import {
   type RescheduleBookingInput,
   type TransitionStatusInput,
 } from "./input";
+import { pickOptions } from "./options";
 import { parseBookingPolicy } from "./policy-schema";
 import {
   findOrCreateCustomer,
@@ -82,12 +84,22 @@ async function runTx<T>(
 /** snapshot ของตัวเลือกที่เก็บใน Booking.options */
 interface OptionsSnapshot {
   slots: number;
-  items: { id: string; label: string; kind: SlotOption["kind"]; extraDurationMin: number }[];
+  /** ระยะเวลารวมของนัด (นาที) ตอนจอง ไม่รวม buffer */
+  durationMin: number;
+  /** ราคารวมเป็นสตางค์ตอนจอง null = บริการไม่แสดงราคา */
+  totalPriceSatang: number | null;
+  items: {
+    id: string;
+    label: string;
+    kind: SlotOption["kind"];
+    extraDurationMin: number;
+    priceDeltaSatang: number;
+  }[];
 }
 
 type Actor = "CUSTOMER" | "STAFF";
 
-async function loadServiceContext(
+export async function loadServiceContext(
   prisma: BookingDeps["prisma"],
   tenant: { id: string; timezone: string; bookingPolicy: unknown },
   serviceId: string,
@@ -116,7 +128,7 @@ async function loadServiceContext(
       .toSorted((a, b) => a.sortOrder - b.sortOrder || a.id.localeCompare(b.id))
       .map((r) => ({ id: r.id, sortOrder: r.sortOrder })),
   };
-  return { ctx, options: service.options };
+  return { ctx, options: service.options, priceSatang: service.priceSatang };
 }
 
 // ---------------------------------------------------------------------------
@@ -146,24 +158,9 @@ export async function createBooking(
     return NOT_FOUND;
   }
 
-  // ตัวเลือกต้องเป็นของบริการนี้ และ VARIANT เลือกได้ตัวเดียว
-  const optionIds = [...new Set(input.optionIds)];
-  const chosen = optionIds.map((id) => loaded.options.find((o) => o.id === id));
-  if (chosen.some((o) => o === undefined)) {
-    return {
-      ok: false,
-      code: "INVALID_INPUT",
-      issues: [{ path: "optionIds", message: "ตัวเลือกบางรายการไม่มีในบริการนี้ กรุณาเลือกใหม่" }],
-    };
-  }
-  const items = chosen.flatMap((o) => (o ? [o] : []));
-  if (items.filter((o) => o.kind === "VARIANT").length > 1) {
-    return {
-      ok: false,
-      code: "INVALID_INPUT",
-      issues: [{ path: "optionIds", message: "เลือกขนาด/แบบได้เพียงหนึ่งรายการ" }],
-    };
-  }
+  const picked = pickOptions(loaded.options, input.optionIds);
+  if (!picked.ok) return picked;
+  const items = picked.items;
 
   const startsAt = new Date(input.startsAt);
   const now = clock.now();
@@ -181,13 +178,27 @@ export async function createBooking(
         )
       : [input.resourceId];
 
+  // snapshot ราคา/ระยะเวลาคำนวณฝั่งเซิร์ฟเวอร์จากข้อมูลบริการตอนจอง แก้ราคาภายหลังไม่กระทบนัดเดิม
+  const quote = bookingQuote(
+    {
+      durationMin: ctx.service.durationMin,
+      priceSatang: loaded.priceSatang,
+      mode: ctx.service.mode,
+      slotStepMin: ctx.service.slotStepMin ?? null,
+    },
+    items,
+    input.slots,
+  );
   const snapshot: OptionsSnapshot = {
     slots: input.slots,
+    durationMin: Math.round((check.end.getTime() - startsAt.getTime()) / MIN),
+    totalPriceSatang: quote.totalPriceSatang,
     items: items.map((o) => ({
       id: o.id,
       label: o.label,
       kind: o.kind,
       extraDurationMin: o.extraDurationMin,
+      priceDeltaSatang: o.priceDeltaSatang,
     })),
   };
   const status: BookingStatus = ctx.policy.autoConfirm ? "CONFIRMED" : "PENDING";
@@ -521,4 +532,72 @@ export async function cancelBooking(
   if (!result.ok && result.code === "NOT_STARTED_YET")
     return { ok: false, code: "INVALID_TRANSITION" };
   return result;
+}
+
+// ---------------------------------------------------------------------------
+// getBookingSummary: หน้าสรุปหลังจอง (อ่านอย่างเดียว) ด้วย manage token
+// ---------------------------------------------------------------------------
+
+export interface BookingSummary {
+  tenantName: string;
+  /** คำเรียกผู้ให้บริการของร้าน เช่น สไตลิสต์ / คอร์ต / ช่างกรูม */
+  resourceLabel: string;
+  serviceName: string;
+  resourceName: string;
+  /** ชื่อผู้จองตามที่กรอก (ไม่ส่งเบอร์โทรหรืออีเมลกลับไปที่หน้า) */
+  contactName: string;
+  status: BookingStatus;
+  startsAt: Date;
+  endsAt: Date;
+  durationMin: number;
+  totalPriceSatang: number | null;
+  slots: number;
+  options: { label: string; kind: SlotOption["kind"] }[];
+  optionLabels: string[];
+}
+
+export type BookingSummaryResult =
+  { ok: true; summary: BookingSummary } | { ok: false; code: "NOT_FOUND" | "TOKEN_EXPIRED" };
+
+export async function getBookingSummary(
+  deps: BookingDeps,
+  input: { tenantSlug: string; token: string },
+): Promise<BookingSummaryResult> {
+  const found = await findBooking(deps, { by: "token", ...input });
+  if (!found.ok) return { ok: false, code: found.code };
+  const { booking } = found;
+  // กรองด้วย tenantId ของนัดทุกครั้ง (CLAUDE.md กฎข้อ 3)
+  const [service, resource] = await Promise.all([
+    deps.prisma.service.findFirst({
+      where: { id: booking.serviceId, tenantId: booking.tenantId },
+      select: { name: true },
+    }),
+    deps.prisma.resource.findFirst({
+      where: { id: booking.resourceId, tenantId: booking.tenantId },
+      select: { name: true },
+    }),
+  ]);
+  if (!service || !resource) return { ok: false, code: "NOT_FOUND" };
+  const snapshot = booking.options as unknown as Partial<OptionsSnapshot>;
+  const items = snapshot.items ?? [];
+  return {
+    ok: true,
+    summary: {
+      tenantName: booking.tenant.name,
+      resourceLabel: booking.tenant.resourceLabel,
+      serviceName: service.name,
+      resourceName: resource.name,
+      contactName: booking.contactName,
+      status: booking.status,
+      startsAt: booking.startsAt,
+      endsAt: booking.endsAt,
+      durationMin:
+        snapshot.durationMin ??
+        Math.round((booking.endsAt.getTime() - booking.startsAt.getTime()) / MIN),
+      totalPriceSatang: snapshot.totalPriceSatang ?? null,
+      slots: snapshot.slots ?? 1,
+      options: items.map((o) => ({ label: o.label, kind: o.kind })),
+      optionLabels: items.map((o) => o.label),
+    },
+  };
 }

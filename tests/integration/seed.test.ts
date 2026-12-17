@@ -242,12 +242,12 @@ describe("pnpm db:seed (seedDemo)", () => {
     ]);
   });
 
-  it("puifai-pet: seed ซ้ำไม่ซ้อนตัวเลือก และลบบริการ 3 ไซส์ของ seed รุ่นก่อนที่ยังไม่มีนัดออก", async () => {
+  it("puifai-pet: seed ซ้ำไม่ซ้อนตัวเลือก และลบบริการ 3 ขนาดของ seed รุ่นก่อนที่ยังไม่มีนัดออก", async () => {
     await seedDemo(prisma);
     const tenant = await tenantBySlug("puifai-pet");
     const legacyId = deterministicUuid("puifai-pet/service/size-m");
     await prisma.service.create({
-      data: { id: legacyId, tenantId: tenant.id, name: "กรูมมิ่ง ไซส์ M", durationMin: 90 },
+      data: { id: legacyId, tenantId: tenant.id, name: "กรูมมิ่ง ขนาด M", durationMin: 90 },
     });
 
     await seedDemo(prisma);

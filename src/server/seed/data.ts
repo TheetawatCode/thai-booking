@@ -165,7 +165,7 @@ export const DEMO_ACCOUNTS = {
   staff: { email: "staff@demo.thai-booking.test", name: "พนักงานสาธิต", role: "STAFF" },
 } as const;
 
-/** key ของบริการใน seed รุ่นก่อน (กรูมมิ่ง 3 ไซส์แยกบริการ) ลบทิ้งถ้ายังไม่มีนัดอ้างถึง */
+/** key ของบริการใน seed รุ่นก่อน (กรูมมิ่ง 3 ขนาดแยกบริการ) ลบทิ้งถ้ายังไม่มีนัดอ้างถึง */
 export const LEGACY_SERVICE_KEYS: Record<string, string[]> = {
   "puifai-pet": ["size-s", "size-m", "size-l"],
 };

@@ -23,7 +23,7 @@ export function totalPriceSatang(
   return total;
 }
 
-/** ระยะเวลา (นาที) และราคา (บาท) ของบริการเมื่อเลือกตัวเลือกเดียว เช่น ไซส์ M */
+/** ระยะเวลา (นาที) และราคา (บาท) ของบริการเมื่อเลือกตัวเลือกเดียว เช่น ขนาด M */
 export function optionSummary(
   service: { durationMin: number; priceSatang: number | null },
   option: { extraDurationMin: number; priceDeltaSatang: number },

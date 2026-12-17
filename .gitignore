@@ -34,3 +34,6 @@ next-env.d.ts
 *.pem
 
 /src/generated/prisma
+
+# ภาพหน้าจอสำหรับรีวิว (ไม่ commit)
+review-shots/

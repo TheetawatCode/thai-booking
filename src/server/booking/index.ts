@@ -1,4 +1,21 @@
-export { cancelBooking, createBooking, rescheduleBooking, transitionStatus } from "./service";
+export {
+  cancelBooking,
+  createBooking,
+  getBookingSummary,
+  rescheduleBooking,
+  transitionStatus,
+  type BookingSummary,
+  type BookingSummaryResult,
+} from "./service";
+export {
+  AVAILABILITY_DAYS,
+  getAvailability,
+  getEarliestByResource,
+  type AvailabilityInput,
+  type AvailabilityResult,
+  type EarliestResult,
+} from "./day-slots";
+export type { AvailabilityChoice, AvailabilitySlot, DayAvailability } from "./availability";
 export { EXCLUSION_VIOLATION, isExclusionViolation } from "./errors";
 export { bookingPolicySchema, parseBookingPolicy, type BookingPolicyInput } from "./policy-schema";
 export { deriveManageToken, hashManageToken, verifyManageToken } from "./token";

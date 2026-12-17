@@ -1,11 +1,12 @@
-// seed ข้อมูลร้านจริงจะเพิ่มใน M3 ตอนนี้แค่ยืนยันว่าต่อฐานข้อมูลได้
+// pnpm db:seed — ร้านรอบ 1 (lawan-atelier, court-one, puifai-pet) และบัญชี Demo รันซ้ำได้
 import { createPrismaClient } from "../src/server/db";
+import { seedDemo } from "../src/server/seed";
 
 async function main() {
   const prisma = createPrismaClient();
   try {
-    await prisma.$queryRaw`SELECT 1`;
-    console.log("seed: ยังไม่มีข้อมูลให้ seed (จะเพิ่มใน M3)");
+    await seedDemo(prisma);
+    console.log("seed: เสร็จแล้ว (3 ร้านรอบ 1 + บัญชี Demo)");
   } finally {
     await prisma.$disconnect();
   }

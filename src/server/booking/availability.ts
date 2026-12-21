@@ -232,7 +232,13 @@ export async function listDays(
   now: Date,
   withOpen = true,
 ): Promise<DayAvailability[]> {
-  const schedule = await loadSchedule(prisma, ctx, from, addDays(from, count - 1), undefined);
+  const schedule = await loadSchedule(
+    prisma,
+    ctx,
+    from,
+    addDays(from, count - 1),
+    req.excludeBookingId,
+  );
   return dateRange(from, count).map((date) => ({
     date,
     slots: slotsOf(ctx, req, schedule, date, now).map((slot) => ({

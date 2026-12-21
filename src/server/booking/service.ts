@@ -2,22 +2,34 @@
  * Booking services (Spec §7, §8): ทุกการเปลี่ยนนัดบันทึก BookingEvent ใน transaction เดียวกัน
  * ด่านกันจองซ้อนสุดท้ายคือ exclusion constraint booking_no_overlap ส่วนการเช็กในโค้ดเป็นแค่ด่านแรก
  */
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 import {
   bookingQuote,
+  buildBookingIcs,
   canCancel,
   canReschedule,
+  normalizeNote,
   orderAnyCandidates,
+  policyReasonMessage,
+  type PolicyReason,
+  type PolicyResult,
   transition,
   type BookingAction,
   type BookingStatus,
 } from "@/domain/booking";
 import { planNotifications, type NotificationEvent } from "@/domain/notification";
-import type { SlotOption } from "@/domain/time";
+import { bangkokDateKey, type SlotOption } from "@/domain/time";
 import type { Prisma } from "@/generated/prisma/client";
 
-import { checkSlot, findAlternatives, type ServiceContext, type SlotRequest } from "./availability";
+import {
+  checkSlot,
+  findAlternatives,
+  listDays,
+  type DayAvailability,
+  type ServiceContext,
+  type SlotRequest,
+} from "./availability";
 import { isDeadlock, isExclusionViolation } from "./errors";
 import {
   cancelBookingSchema,
@@ -218,6 +230,7 @@ export async function createBooking(
           serviceId: ctx.service.id,
           customerId,
           contact: input.customer,
+          customerNote: normalizeNote(input.customer.note),
           options: snapshot,
           startsAt,
           endsAt: check.end,
@@ -265,7 +278,7 @@ async function slotTaken(
 // อ้างถึงนัดด้วย token หรือ staff
 // ---------------------------------------------------------------------------
 
-async function findBooking(deps: BookingDeps, ref: BookingRef) {
+export async function findBooking(deps: BookingDeps, ref: BookingRef) {
   const { prisma, clock } = deps;
   if (ref.by === "token") {
     if (!TOKEN.test(ref.token)) return NOT_FOUND;
@@ -554,7 +567,19 @@ export interface BookingSummary {
   slots: number;
   options: { label: string; kind: SlotOption["kind"] }[];
   optionLabels: string[];
+  /** ใช้เป็น expectedVersion ตอนยกเลิก/เลื่อน */
+  version: number;
+  customerNote: string | null;
+  lineLinked: boolean;
+  rescheduleCount: number;
+  canCancel: PolicyOutcome;
+  canReschedule: PolicyOutcome;
 }
+
+/** ผลตรวจ policy พร้อมข้อความไทยอธิบายเหตุผลเมื่อทำไม่ได้ */
+export type PolicyOutcome =
+  | { ok: true }
+  | { ok: false; reason: Exclude<PolicyResult, { ok: true }>["reason"]; message: string };
 
 export type BookingSummaryResult =
   { ok: true; summary: BookingSummary } | { ok: false; code: "NOT_FOUND" | "TOKEN_EXPIRED" };
@@ -598,6 +623,132 @@ export async function getBookingSummary(
       slots: snapshot.slots ?? 1,
       options: items.map((o) => ({ label: o.label, kind: o.kind })),
       optionLabels: items.map((o) => o.label),
+      version: booking.version,
+      customerNote: booking.customerNote,
+      lineLinked: booking.contactLineUserId !== null,
+      rescheduleCount: booking.rescheduleCount,
+      canCancel: outcome("cancel", booking, deps.clock.now()),
+      canReschedule: outcome("reschedule", booking, deps.clock.now()),
     },
   };
+}
+
+function outcome(
+  action: "cancel" | "reschedule",
+  booking: Parameters<typeof canCancel>[0] & {
+    status: BookingStatus;
+    tenant: { bookingPolicy: unknown };
+  },
+  now: Date,
+): PolicyOutcome {
+  const policy = parseBookingPolicy(booking.tenant.bookingPolicy);
+  const r =
+    action === "cancel" ? canCancel(booking, policy, now) : canReschedule(booking, policy, now);
+  if (r.ok) return { ok: true };
+  return {
+    ok: false,
+    reason: r.reason,
+    message: policyReasonMessage(action, r.reason, { policy, status: booking.status }),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// เวลาว่างสำหรับเลื่อนนัด / ผูก LINE จำลอง / ไฟล์ปฏิทิน (ทั้งหมดอ้างนัดด้วย manage token)
+// ---------------------------------------------------------------------------
+
+export type RescheduleAvailabilityResult =
+  | { ok: true; timezone: string; today: string; days: DayAvailability[] }
+  | Extract<Failure, { code: "NOT_FOUND" | "TOKEN_EXPIRED" | PolicyReason }>;
+
+/** เวลาว่าง 14 วันของ resource เดิม ตัวเลือกเดิม จำนวนช่วงเดิม (ไม่นับนัดตัวเองเป็นนัดที่ชน) */
+export async function getRescheduleAvailability(
+  deps: BookingDeps,
+  input: { tenantSlug: string; token: string },
+): Promise<RescheduleAvailabilityResult> {
+  const found = await findBooking(deps, { by: "token", ...input });
+  if (!found.ok) return found;
+  const { booking } = found;
+  const now = deps.clock.now();
+  const loaded = await loadServiceContext(deps.prisma, booking.tenant, booking.serviceId, false);
+  if (!loaded) return NOT_FOUND;
+  const check = canReschedule(booking, loaded.ctx.policy, now);
+  if (!check.ok) return { ok: false, code: check.reason };
+  const snapshot = booking.options as unknown as Partial<OptionsSnapshot>;
+  const ctx: ServiceContext = {
+    ...loaded.ctx,
+    resources: [{ id: booking.resourceId, sortOrder: 0 }],
+  };
+  const today = bangkokDateKey(now, ctx.timezone);
+  const days = await listDays(
+    deps.prisma,
+    ctx,
+    {
+      resourceId: booking.resourceId,
+      options: snapshot.items ?? [],
+      slots: snapshot.slots ?? 1,
+      excludeBookingId: booking.id,
+    },
+    today,
+    14,
+    now,
+  );
+  return { ok: true, timezone: ctx.timezone, today, days };
+}
+
+export type LinkLineResult =
+  | { ok: true; linked: true }
+  | Extract<Failure, { code: "NOT_FOUND" | "TOKEN_EXPIRED" | "INVALID_TRANSITION" }>;
+
+/**
+ * ผูก LINE แบบจำลอง (M5b): ตั้ง contactLineUserId ปลอมรูปแบบ Umock… ไม่เปลี่ยน version ของนัด
+ * LIFF จริงอยู่ใน M7b ผู้เรียกต้องตรวจว่า LINE_MODE=mock ก่อน
+ */
+export async function linkLineMock(
+  deps: BookingDeps,
+  input: { tenantSlug: string; token: string },
+): Promise<LinkLineResult> {
+  const found = await findBooking(deps, { by: "token", ...input });
+  if (!found.ok) return found;
+  const { booking } = found;
+  if (booking.status !== "PENDING" && booking.status !== "CONFIRMED") {
+    return { ok: false, code: "INVALID_TRANSITION" };
+  }
+  if (booking.contactLineUserId === null) {
+    const fake = `Umock${createHash("sha256").update(booking.id).digest("hex").slice(0, 27)}`;
+    await deps.prisma.booking.updateMany({
+      where: { id: booking.id, tenantId: booking.tenantId, contactLineUserId: null },
+      data: { contactLineUserId: fake },
+    });
+  }
+  return { ok: true, linked: true };
+}
+
+export type CalendarResult =
+  | { ok: true; ics: string; filename: string }
+  | Extract<Failure, { code: "NOT_FOUND" | "TOKEN_EXPIRED" | "INVALID_TRANSITION" }>;
+
+/** ไฟล์ .ics ของนัด (ไม่มีเบอร์โทร อีเมล หรือ token) */
+export async function getBookingCalendar(
+  deps: BookingDeps,
+  input: { tenantSlug: string; token: string },
+): Promise<CalendarResult> {
+  const result = await getBookingSummary(deps, input);
+  if (!result.ok) return result;
+  const s = result.summary;
+  if (s.status !== "PENDING" && s.status !== "CONFIRMED") {
+    return { ok: false, code: "INVALID_TRANSITION" };
+  }
+  const found = await findBooking(deps, { by: "token", ...input });
+  if (!found.ok) return found;
+  const ics = buildBookingIcs({
+    uid: `${found.booking.id}@thai-booking`,
+    summary: `${s.serviceName} · ${s.tenantName}`,
+    description: `${s.resourceLabel}: ${s.resourceName} (นัดสาธิต ข้อมูลทั้งหมดเป็นข้อมูลสมมติ)`,
+    location: s.tenantName,
+    startsAt: s.startsAt,
+    endsAt: s.endsAt,
+    now: deps.clock.now(),
+    sequence: found.booking.version - 1,
+  });
+  return { ok: true, ics, filename: "thai-booking-appointment.ics" };
 }

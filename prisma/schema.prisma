@@ -221,6 +221,8 @@ model Booking {
   contactEmail      String?
   /// LINE userId ที่ผูกกับนัดนี้ (ผูกหลังจองใน M5/M8) null = ยังไม่ผูก งาน LINE จะถูกยกเลิกตอนส่ง
   contactLineUserId String?
+  /// หมายเหตุของผู้จอง ≤ 300 ตัวอักษร (CHECK ในฐานข้อมูล) ห้าม log ห้ามกรอกข้อมูลสุขภาพ
+  customerNote      String?
   /// snapshot ของตัวเลือกที่จอง: { slots, items: [{ id, label, kind, extraDurationMin }] }
   options           Json                     @default("{}")
   startsAt          DateTime                 @db.Timestamptz(3)

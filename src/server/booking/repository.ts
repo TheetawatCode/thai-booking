@@ -75,6 +75,8 @@ export interface InsertBooking {
   customerId: string;
   /** ข้อมูลติดต่อของนัดนี้ตามที่ผู้จองกรอก */
   contact: ContactInput;
+  /** หมายเหตุที่ normalize แล้ว (null = ไม่มี) */
+  customerNote: string | null;
   options: unknown;
   startsAt: Date;
   endsAt: Date;
@@ -90,11 +92,11 @@ export interface InsertBooking {
 export async function insertBooking(tx: Tx, b: InsertBooking): Promise<BookingView> {
   const [row] = await tx.$queryRaw<BookingRow[]>`
     INSERT INTO "Booking" (id, "tenantId", "resourceId", "serviceId", "customerId",
-      "contactName", "contactPhone", "contactEmail", "options",
+      "contactName", "contactPhone", "contactEmail", "customerNote", "options",
       "startsAt", "endsAt", "blockedRange", "status", "manageTokenHash", "createdVia",
       "createdAt", "updatedAt")
     VALUES (${b.id}::uuid, ${b.tenantId}::uuid, ${b.resourceId}::uuid, ${b.serviceId}::uuid, ${b.customerId}::uuid,
-      ${b.contact.name}, ${b.contact.phone}, ${b.contact.email ?? null},
+      ${b.contact.name}, ${b.contact.phone}, ${b.contact.email ?? null}, ${b.customerNote},
       ${JSON.stringify(b.options)}::jsonb, ${b.startsAt}, ${b.endsAt},
       tstzrange(${b.startsAt}::timestamptz, ${b.blockedUntil}::timestamptz, '[)'),
       ${b.status}::"BookingStatus", ${b.manageTokenHash}, ${b.createdVia}::"BookingCreatedVia",

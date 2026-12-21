@@ -20,9 +20,9 @@ import {
 import { createBookingInDb, inspectBooking, tokenFromUrl } from "./helpers/db";
 
 const SHOPS = [
-  { slug: "lawan-atelier", name: "LAWAN ATELIER" },
-  { slug: "court-one", name: "คอร์ทวัน แบดมินตัน" },
-  { slug: "puifai-pet", name: "ปุยฝ้าย เพ็ทกรูมมิ่ง" },
+  { slug: "lawan-atelier", name: "LAWAN ATELIER", phone: "02-555-0101" },
+  { slug: "court-one", name: "คอร์ทวัน แบดมินตัน", phone: "02-555-0102" },
+  { slug: "puifai-pet", name: "ปุยฝ้าย เพ็ทกรูมมิ่ง", phone: "02-555-0103" },
 ] as const;
 
 const manageUrl = (slug: string, token: string, query = "") => `/${slug}/manage/${token}${query}`;
@@ -161,6 +161,13 @@ test.describe("นัดที่เลย cutoff เห็นเหตุผล
       await expect(cancelBlocked).toContainText("ยกเลิกไม่ได้");
       await expect(cancelBlocked).toContainText("3 ชั่วโมงก่อนเวลานัด");
       await expect(cancelBlocked).toContainText("ติดต่อร้าน");
+      // ปุ่ม "โทรหาร้าน" ใช้เบอร์สมมติของร้านจาก seed (02-555-XXXX) ทั้งที่ยกเลิกและเลื่อนไม่ได้
+      const call = page.getByRole("link", { name: "โทรหาร้าน" });
+      await expect(call).toHaveCount(2);
+      for (const link of await call.all()) {
+        await expect(link).toHaveAttribute("href", `tel:${shop.phone.replaceAll("-", "")}`);
+        await expect(link).toContainText(shop.phone);
+      }
       await expect(rescheduleBlocked).toContainText("เลื่อนนัดไม่ได้");
       await expect(rescheduleBlocked).toContainText("3 ชั่วโมงก่อนเวลานัด");
       await expectNoSeriousAxeViolations(page);
@@ -170,6 +177,10 @@ test.describe("นัดที่เลย cutoff เห็นเหตุผล
       await expect(page.getByRole("heading", { level: 1, name: "เลื่อนนัด" })).toBeVisible();
       await expect(page.getByTestId("reschedule-blocked")).toContainText("3 ชั่วโมงก่อนเวลานัด");
       await expect(page.getByRole("button", { name: "ยืนยันเลื่อนนัด" })).toHaveCount(0);
+      await expect(page.getByRole("link", { name: "โทรหาร้าน" })).toHaveAttribute(
+        "href",
+        `tel:${shop.phone.replaceAll("-", "")}`,
+      );
       await expect(page.getByRole("link", { name: "กลับไปหน้าจัดการนัด" })).toBeVisible();
       await expectNoSeriousAxeViolations(page);
 
@@ -220,7 +231,22 @@ test.describe("จัดการนัดของร้านอื่น", ()
     await page.goto(manageUrl("puifai-pet", token));
     await expect(page.getByTestId("done-banner")).toHaveCount(0);
     await expect(page.getByTestId("booking-status")).toContainText("ยกเลิก");
-    await expect(page.getByTestId("cancel-blocked")).toContainText("ยกเลิกไปแล้ว");
+    // นัดที่ยกเลิกแล้ว: ซ่อนส่วน "เลื่อนหรือยกเลิกนัด" ทั้งหมด เหลือสถานะ สรุปนัด จองใหม่ กลับหน้าร้าน
+    await expect(page.getByRole("heading", { name: "เลื่อนหรือยกเลิกนัด" })).toHaveCount(0);
+    await expect(page.getByTestId("cancel-blocked")).toHaveCount(0);
+    await expect(page.getByTestId("reschedule-blocked")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "ยกเลิกนัด" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "เลื่อนนัด" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "เพิ่มลงปฏิทิน" })).toHaveCount(0);
+    await expect(page.getByTestId("booking-detail")).toBeVisible();
+    await expect(page.getByRole("link", { name: "จองใหม่" })).toHaveAttribute(
+      "href",
+      "/puifai-pet/book",
+    );
+    await expect(page.getByRole("link", { name: "กลับหน้าร้าน" })).toHaveAttribute(
+      "href",
+      "/puifai-pet",
+    );
     await expectNoSeriousAxeViolations(page);
   });
 

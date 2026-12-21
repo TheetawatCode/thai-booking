@@ -22,6 +22,7 @@ async function seedTenant(prisma: PrismaClient, t: TenantSeed): Promise<string> 
     themeKey: t.themeKey,
     timezone: "Asia/Bangkok",
     resourceLabel: t.resourceLabel,
+    phone: t.phone,
     bookingPolicy: t.policy,
     isDemo: true,
   };

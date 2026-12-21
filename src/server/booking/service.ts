@@ -553,6 +553,8 @@ export async function cancelBooking(
 
 export interface BookingSummary {
   tenantName: string;
+  /** เบอร์โทรร้านสำหรับปุ่ม "โทรหาร้าน" (null = ร้านไม่ได้ตั้งเบอร์) */
+  tenantPhone: string | null;
   /** คำเรียกผู้ให้บริการของร้าน เช่น สไตลิสต์ / คอร์ต / ช่างกรูม */
   resourceLabel: string;
   serviceName: string;
@@ -609,6 +611,7 @@ export async function getBookingSummary(
     ok: true,
     summary: {
       tenantName: booking.tenant.name,
+      tenantPhone: booking.tenant.phone,
       resourceLabel: booking.tenant.resourceLabel,
       serviceName: service.name,
       resourceName: resource.name,

@@ -135,25 +135,25 @@ async function ManageView({
                 testId="reschedule-blocked"
                 title="เลื่อนนัดไม่ได้"
                 message={s.canReschedule.message}
+                phone={s.tenantPhone}
               />
             )}
             {s.canCancel.ok ? (
               <CancelAction tenantSlug={slug} token={token} version={s.version} />
             ) : (
-              <Blocked testId="cancel-blocked" title="ยกเลิกไม่ได้" message={s.canCancel.message} />
+              <Blocked
+                testId="cancel-blocked"
+                title="ยกเลิกไม่ได้"
+                message={s.canCancel.message}
+                phone={s.tenantPhone}
+              />
             )}
           </section>
           <a href={`${base}/calendar.ics`} className={buttonClasses("secondary")}>
             เพิ่มลงปฏิทิน
           </a>
         </>
-      ) : (
-        <>
-          {!s.canCancel.ok ? (
-            <Blocked testId="cancel-blocked" title="ยกเลิกไม่ได้" message={s.canCancel.message} />
-          ) : null}
-        </>
-      )}
+      ) : null}
 
       <div className="flex flex-wrap gap-3">
         {s.status === "CANCELLED" ? <ButtonLink href={`/${slug}/book`}>จองใหม่</ButtonLink> : null}

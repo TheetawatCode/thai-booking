@@ -80,6 +80,8 @@ model Tenant {
   themeKey             String
   timezone             String  @default("Asia/Bangkok")
   resourceLabel        String
+  /// เบอร์โทรร้าน (สมมติ 02-555-XXXX) ใช้ปุ่ม "โทรหาร้าน" ในหน้าจัดการนัด
+  phone                String?
   /// ตรวจด้วย bookingPolicySchema (src/server/booking/policy-schema.ts)
   bookingPolicy        Json
   notificationSettings Json    @default("{}")

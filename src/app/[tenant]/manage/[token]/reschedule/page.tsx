@@ -52,7 +52,12 @@ async function RescheduleView({
           currentStart={s.startsAt.toISOString()}
         />
       ) : (
-        <Blocked testId="reschedule-blocked" title="เลื่อนนัดไม่ได้" message={s.canReschedule.message} />
+        <Blocked
+          testId="reschedule-blocked"
+          title="เลื่อนนัดไม่ได้"
+          message={s.canReschedule.message}
+          phone={s.tenantPhone}
+        />
       )}
       <Link href={back} className="text-ink min-h-hit-min inline-flex items-center underline">
         กลับไปหน้าจัดการนัด

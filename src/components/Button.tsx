@@ -14,6 +14,10 @@ const VARIANTS: Record<Variant, string> = {
 // ปุ่มที่ยังกดไม่ได้ใช้สไตล์ "เต็ม" เดียวกับช่องเวลา เพื่อไม่พึ่งสีอย่างเดียว คำอธิบายอยู่ในข้อความรอบๆ
 const DISABLED = "cursor-not-allowed bg-slot-taken text-on-slot-taken";
 
+export function buttonClasses(variant: Variant = "primary", extra?: string) {
+  return classes(variant, false, extra);
+}
+
 function classes(variant: Variant, disabled: boolean | undefined, extra?: string) {
   return [BASE, disabled ? DISABLED : VARIANTS[variant], extra].filter(Boolean).join(" ");
 }

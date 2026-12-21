@@ -6,3 +6,4 @@ export * from "./working-windows";
 export * from "./slots";
 export * from "./nearest";
 export * from "./day-labels";
+export * from "./open-until";

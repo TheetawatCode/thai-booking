@@ -97,7 +97,12 @@ export function BookingFlow({
   const [selection, setSelection] = useState<Selection | null>(
     initial.start ? { start: initial.start, slots: initial.slots ?? 1 } : null,
   );
-  const [contact, setContact] = useState<ContactValues>({ name: "", phone: "", email: "" });
+  const [contact, setContact] = useState<ContactValues>({
+    name: "",
+    phone: "",
+    email: "",
+    note: "",
+  });
   const [contactErrors, setContactErrors] = useState<ContactErrors>({});
   const [submitting, setSubmitting] = useState(false);
   const [problem, setProblem] = useState<SubmitProblem | null>(null);
@@ -173,7 +178,13 @@ export function BookingFlow({
     start: selection?.start ?? null,
     slots: selection?.slots ?? 1,
     timeTaken: problem?.kind === "taken",
-    ...(step === "review" ? { contactName: contact.name.trim(), contactPhone: contact.phone } : {}),
+    ...(step === "review"
+      ? {
+          contactName: contact.name.trim(),
+          contactPhone: contact.phone,
+          contactNote: contact.note.trim(),
+        }
+      : {}),
   };
 
   // --- ตัวจัดการ: เปลี่ยนของที่กระทบเวลาแล้วต้องเลือกเวลาใหม่ ---
@@ -226,6 +237,7 @@ export function BookingFlow({
       name: contact.name,
       phone: contact.phone,
       ...(contact.email.trim() ? { email: contact.email.trim() } : {}),
+      note: contact.note,
     });
     if (!parsed.success) {
       for (const issue of parsed.error.issues) {
@@ -276,6 +288,7 @@ export function BookingFlow({
             name: contact.name.trim(),
             phone: contact.phone,
             ...(contact.email.trim() ? { email: contact.email.trim() } : {}),
+            ...(contact.note.trim() ? { note: contact.note.trim() } : {}),
           },
         }),
       });
@@ -285,9 +298,10 @@ export function BookingFlow({
         manageToken?: string;
         alternatives?: Alternative[];
         issues?: { path: string; message: string }[];
+        message?: string;
       };
       if (res.status === 201 && body.manageToken) {
-        router.push(`/${tenant.slug}/manage/${body.manageToken}`);
+        router.push(`/${tenant.slug}/manage/${body.manageToken}?new=1`);
         return;
       }
       if (body.code === "SLOT_TAKEN" || body.code === "SLOT_UNAVAILABLE") {
@@ -295,6 +309,8 @@ export function BookingFlow({
         setProblem({ kind: "taken", alternatives: body.alternatives ?? [] });
       } else if (body.code === "INVALID_INPUT" && body.issues?.length) {
         setProblem({ kind: "message", messages: body.issues.map((i) => i.message) });
+      } else if (res.status === 429 && body.message) {
+        setProblem({ kind: "message", messages: [body.message] });
       } else {
         setProblem({
           kind: "message",

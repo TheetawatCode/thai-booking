@@ -50,6 +50,7 @@ describe("getBookingSummary", () => {
     if (!result.ok) return;
     expect(result.summary).toMatchObject({
       tenantName: "ปุยฝ้าย เพ็ทกรูมมิ่ง",
+      tenantPhone: "02-555-0103",
       serviceName: "อาบน้ำ + ตัดขน",
       contactName: "คุณใบเตย",
       status: "CONFIRMED",

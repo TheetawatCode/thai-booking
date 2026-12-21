@@ -1,33 +1,37 @@
 /**
- * หน้าสรุปหลังจอง (M5a แบบง่าย อ่านอย่างเดียว) หน้าจัดการนัดเต็มรูปแบบ (ยกเลิก/เลื่อน/.ics/ผูก LINE) อยู่ใน M5b
- * token อยู่ใน URL เท่านั้น ห้าม log (CLAUDE.md กฎข้อ 5) และหน้านี้ไม่ให้ index (Spec §8)
+ * หน้ายืนยันหลังจอง (?new=1) และหน้าจัดการนัด (ดู ยกเลิก เลื่อน) ที่ URL เดียวกันตาม Spec §8
+ * token อยู่ใน URL เท่านั้น ห้าม log (CLAUDE.md กฎข้อ 5) หน้านี้ไม่ให้ index
  */
-import { CalendarCheck } from "lucide-react";
+import { CalendarCheck, CircleCheck } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { ButtonLink } from "@/components/Button";
+import { ButtonLink, buttonClasses } from "@/components/Button";
 import { Skeleton } from "@/components/Skeleton";
 import { StatusBadge } from "@/components/StatusBadge";
-import { formatBaht, formatDuration } from "@/domain/booking";
+import { Blocked } from "@/components/manage/Blocked";
+import { BookingDetail } from "@/components/manage/BookingDetail";
+import { CancelAction } from "@/components/manage/CancelAction";
+import { LineLink } from "@/components/manage/LineLink";
 import { formatThaiDate, formatThaiTime } from "@/domain/time";
 import { getBookingSummary } from "@/server/booking";
 import { systemClock } from "@/server/clock";
 import { getPrisma } from "@/server/db";
 
 export const metadata: Metadata = {
-  title: "สรุปการจอง",
+  title: "จัดการนัด",
   robots: { index: false, follow: false },
 };
 
-const HEADINGS = {
-  CONFIRMED: "จองสำเร็จ",
-  PENDING: "รับคำขอจองแล้ว",
-} as const;
+const CONFIRM_HEADINGS = { CONFIRMED: "จองสำเร็จ", PENDING: "รับคำขอจองแล้ว" } as const;
 
-async function Summary({ params }: { params: PageProps<"/[tenant]/manage/[token]">["params"] }) {
+async function ManageView({
+  params,
+  searchParams,
+}: Pick<PageProps<"/[tenant]/manage/[token]">, "params" | "searchParams">) {
   const { tenant: slug, token } = await params;
+  const query = await searchParams;
   const result = await getBookingSummary(
     { prisma: getPrisma(), clock: systemClock },
     { tenantSlug: slug, token },
@@ -44,28 +48,48 @@ async function Summary({ params }: { params: PageProps<"/[tenant]/manage/[token]
   }
 
   const s = result.summary;
-  const heading = (HEADINGS as Record<string, string>)[s.status] ?? "รายละเอียดนัด";
-  const hours = s.slots > 1;
-  const rows: [string, string][] = [
-    [
-      "บริการ",
-      [
-        s.serviceName,
-        ...s.options.map((o) => (o.kind === "VARIANT" ? `ขนาด ${o.label}` : o.label)),
-      ].join(" · "),
-    ],
-    [s.resourceLabel, s.resourceName],
-    ["วันที่", formatThaiDate(s.startsAt)],
-    ["เวลา", `${formatThaiTime(s.startsAt)}–${formatThaiTime(s.endsAt)}`],
-    ["ระยะเวลา", formatDuration(s.durationMin, hours)],
-    ...(s.totalPriceSatang === null
-      ? []
-      : ([["ราคา", formatBaht(Math.round(s.totalPriceSatang / 100))]] as [string, string][])),
-    ["ผู้จอง", s.contactName],
-  ];
+  const active = s.status === "PENDING" || s.status === "CONFIRMED";
+  const isNew = query["new"] === "1" && active;
+  const done = query["done"];
+  const showCancelled = done === "cancelled" && s.status === "CANCELLED";
+  const showRescheduled = done === "rescheduled" && active && s.rescheduleCount > 0;
+  const base = `/${slug}/manage/${token}`;
+  const heading = isNew
+    ? ((CONFIRM_HEADINGS as Record<string, string>)[s.status] ?? "รายละเอียดนัด")
+    : "จัดการนัด";
 
   return (
     <main className="mx-auto w-full max-w-3xl space-y-5 px-5 py-8">
+      {showCancelled ? (
+        <div
+          role="status"
+          data-testid="done-banner"
+          className="border-success bg-success-tint rounded-card space-y-1 border p-4"
+        >
+          <h2 className="flex items-center gap-2 text-lg font-semibold">
+            <CircleCheck aria-hidden="true" size={22} className="text-success shrink-0" />
+            ยกเลิกนัดเรียบร้อยแล้ว
+          </h2>
+          <p>ร้านได้รับแจ้งแล้ว หากต้องการนัดใหม่ กดปุ่ม “จองใหม่” ด้านล่าง</p>
+        </div>
+      ) : null}
+      {showRescheduled ? (
+        <div
+          role="status"
+          data-testid="done-banner"
+          className="border-success bg-success-tint rounded-card space-y-1 border p-4"
+        >
+          <h2 className="flex items-center gap-2 text-lg font-semibold">
+            <CircleCheck aria-hidden="true" size={22} className="text-success shrink-0" />
+            เลื่อนนัดเรียบร้อยแล้ว
+          </h2>
+          <p>
+            เวลาใหม่ {formatThaiDate(s.startsAt)} · {formatThaiTime(s.startsAt)}{" "}
+            ระบบปรับการเตือนนัดตามเวลาใหม่แล้ว
+          </p>
+        </div>
+      ) : null}
+
       <div className="space-y-2">
         <h1 className="font-display flex items-center gap-2 text-2xl font-semibold">
           <CalendarCheck aria-hidden="true" size={28} className="shrink-0" />
@@ -77,35 +101,71 @@ async function Summary({ params }: { params: PageProps<"/[tenant]/manage/[token]
         </div>
       </div>
 
-      <section
-        aria-label="รายละเอียดนัด"
-        data-testid="booking-detail"
-        className="bg-surface border-hairline rounded-card border px-4 py-2"
-      >
-        <dl>
-          {rows.map(([label, value]) => (
-            <div
-              key={label}
-              className="border-hairline flex justify-between gap-4 border-b py-2 last:border-b-0"
-            >
-              <dt className="text-ink-muted shrink-0">{label}</dt>
-              <dd className="text-right font-medium">{value}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
+      <BookingDetail s={s} />
 
-      <p className="text-ink-muted">
-        เก็บลิงก์หน้านี้ไว้ได้ ระบบดู ยกเลิก และเลื่อนนัดแบบเต็มรูปแบบกำลังพัฒนา (ข้อมูลทั้งหมดเป็นข้อมูลสมมติ)
-      </p>
-      <ButtonLink variant="secondary" href={`/${slug}`}>
-        กลับหน้าร้าน
-      </ButtonLink>
+      {isNew ? (
+        <>
+          <section data-testid="keep-link" className="space-y-2">
+            <h2 className="text-lg font-semibold">เก็บลิงก์จัดการนัดไว้</h2>
+            <p>
+              เก็บลิงก์ของหน้านี้ไว้ (บุ๊กมาร์กหรือแคปหน้าจอ) ใช้ดู ยกเลิก หรือเลื่อนนัดได้ถึง 7 วันหลังนัดจบ
+              ใครมีลิงก์นี้ก็จัดการนัดได้ จึงไม่ควรส่งต่อให้คนอื่น
+            </p>
+          </section>
+          <div className="flex flex-wrap gap-3">
+            <a href={`${base}/calendar.ics`} className={buttonClasses("secondary")}>
+              เพิ่มลงปฏิทิน
+            </a>
+            <ButtonLink href={base}>จัดการนัดนี้</ButtonLink>
+          </div>
+          <LineLink tenantSlug={slug} token={token} initiallyLinked={s.lineLinked} />
+        </>
+      ) : active ? (
+        <>
+          <section aria-labelledby="actions" className="space-y-3">
+            <h2 id="actions" className="text-lg font-semibold">
+              เลื่อนหรือยกเลิกนัด
+            </h2>
+            {s.canReschedule.ok ? (
+              <ButtonLink href={`${base}/reschedule`} className="w-full sm:w-auto">
+                เลื่อนนัด
+              </ButtonLink>
+            ) : (
+              <Blocked
+                testId="reschedule-blocked"
+                title="เลื่อนนัดไม่ได้"
+                message={s.canReschedule.message}
+                phone={s.tenantPhone}
+              />
+            )}
+            {s.canCancel.ok ? (
+              <CancelAction tenantSlug={slug} token={token} version={s.version} />
+            ) : (
+              <Blocked
+                testId="cancel-blocked"
+                title="ยกเลิกไม่ได้"
+                message={s.canCancel.message}
+                phone={s.tenantPhone}
+              />
+            )}
+          </section>
+          <a href={`${base}/calendar.ics`} className={buttonClasses("secondary")}>
+            เพิ่มลงปฏิทิน
+          </a>
+        </>
+      ) : null}
+
+      <div className="flex flex-wrap gap-3">
+        {s.status === "CANCELLED" ? <ButtonLink href={`/${slug}/book`}>จองใหม่</ButtonLink> : null}
+        <ButtonLink variant="secondary" href={`/${slug}`}>
+          กลับหน้าร้าน
+        </ButtonLink>
+      </div>
     </main>
   );
 }
 
-export default function ManagePage({ params }: PageProps<"/[tenant]/manage/[token]">) {
+export default function ManagePage(props: PageProps<"/[tenant]/manage/[token]">) {
   return (
     <Suspense
       fallback={
@@ -116,7 +176,7 @@ export default function ManagePage({ params }: PageProps<"/[tenant]/manage/[toke
         </div>
       }
     >
-      <Summary params={params} />
+      <ManageView params={props.params} searchParams={props.searchParams} />
     </Suspense>
   );
 }

@@ -35,6 +35,8 @@ export interface TenantSeed {
   name: string;
   themeKey: "salon" | "court" | "pet";
   resourceLabel: string;
+  /** เบอร์สมมติของร้าน รูปแบบ 02-555-XXXX */
+  phone: string;
   policy: BookingPolicyInput;
   resources: ResourceSeed[];
   services: ServiceSeed[];
@@ -62,6 +64,7 @@ export const TENANTS: TenantSeed[] = [
     name: "LAWAN ATELIER",
     themeKey: "salon",
     resourceLabel: "สไตลิสต์",
+    phone: "02-555-0101",
     policy: BASE_POLICY,
     resources: [
       { key: "ploy", name: "คุณพลอย", kind: "PERSON" },
@@ -107,6 +110,7 @@ export const TENANTS: TenantSeed[] = [
     name: "คอร์ทวัน แบดมินตัน",
     themeKey: "court",
     resourceLabel: "คอร์ต",
+    phone: "02-555-0102",
     policy: { ...BASE_POLICY, slotIntervalMin: 60 },
     resources: [1, 2, 3, 4].map((n) => ({
       key: `court-${n}`,
@@ -133,6 +137,7 @@ export const TENANTS: TenantSeed[] = [
     name: "ปุยฝ้าย เพ็ทกรูมมิ่ง",
     themeKey: "pet",
     resourceLabel: "ช่างกรูม",
+    phone: "02-555-0103",
     policy: BASE_POLICY,
     resources: [
       { key: "nun", name: "คุณนุ่น", kind: "PERSON" },

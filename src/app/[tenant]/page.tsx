@@ -11,7 +11,7 @@ import { resolveThemeId } from "@/domain/theme";
 import { getEarliestByResource } from "@/server/booking";
 import { systemClock } from "@/server/clock";
 import { getPrisma } from "@/server/db";
-import { listResources, listServices } from "@/server/tenant";
+import { getOpeningLabel, listResources, listServices } from "@/server/tenant";
 
 import { loadTenant } from "./load-tenant";
 
@@ -47,6 +47,7 @@ async function Storefront({ params }: { params: PageProps<"/[tenant]">["params"]
 
   const rental = services.find((s) => s.mode === "MULTI_SLOT");
   if (theme === "court" && rental) {
+    const opening = await getOpeningLabel(prisma, tenant, systemClock.now());
     return (
       <main className="mx-auto w-full max-w-3xl pb-0">
         <CourtBoard
@@ -60,7 +61,7 @@ async function Storefront({ params }: { params: PageProps<"/[tenant]">["params"]
           }}
           courts={resources.map((r) => ({ id: r.id, name: r.name }))}
           headline={content.headline}
-          subtitle={`${tenant.name} · เปิดถึง 01:00`}
+          subtitle={`${tenant.name} · ${opening.label}`}
         />
       </main>
     );

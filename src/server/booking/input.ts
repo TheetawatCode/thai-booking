@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { NOTE_MAX_LENGTH, noteLength, noteTooLongMessage } from "@/domain/booking";
+
 import type { Failure } from "./types";
 
 const isoInstant = z.iso.datetime({
@@ -28,6 +30,14 @@ export const customerSchema = z.object({
     .max(254)
     .optional()
     .or(z.literal("").transform(() => undefined)),
+  /** หมายเหตุ ≤ 300 ตัวอักษร (ไม่ใช่ข้อมูลสุขภาพ/อ่อนไหว) */
+  note: z
+    .string()
+    .optional()
+    .superRefine((v, ctx) => {
+      const n = noteLength(v?.trim() ?? "");
+      if (n > NOTE_MAX_LENGTH) ctx.addIssue({ code: "custom", message: noteTooLongMessage(n) });
+    }),
 });
 
 export const createBookingSchema = z.object({

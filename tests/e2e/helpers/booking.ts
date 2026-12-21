@@ -11,6 +11,10 @@ export interface Lane {
   slotIndex: number;
 }
 
+export function projectIndex(testInfo: TestInfo): number {
+  return PROJECT_INDEX[testInfo.project.name] ?? 0;
+}
+
 export function laneFor(testInfo: TestInfo, testNo: number): Lane {
   const project = PROJECT_INDEX[testInfo.project.name] ?? 0;
   return { dayIndex: 2 + project * 4 + testNo, slotIndex: project * 3 + testNo };
@@ -80,7 +84,8 @@ export async function confirm(page: Page) {
 }
 
 export async function expectBookingDone(page: Page, shopSlug: string) {
-  await expect(page).toHaveURL(new RegExp(`/${shopSlug}/manage/[A-Za-z0-9_-]{43}$`));
+  // หลังจองเสร็จไปหน้ายืนยันเต็ม (/manage/{token}?new=1) ซึ่งเป็นหน้าเดียวกับหน้าจัดการนัด
+  await expect(page).toHaveURL(new RegExp(`/${shopSlug}/manage/[A-Za-z0-9_-]{43}(\\?new=1)?$`));
   await expect(page.getByRole("heading", { level: 1, name: "จองสำเร็จ" })).toBeVisible();
   await expect(page.getByTestId("booking-status")).toContainText("ยืนยันแล้ว");
 }

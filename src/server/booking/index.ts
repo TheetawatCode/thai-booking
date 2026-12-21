@@ -1,7 +1,10 @@
 export {
   cancelBooking,
   createBooking,
+  getBookingCalendar,
   getBookingSummary,
+  getRescheduleAvailability,
+  linkLineMock,
   rescheduleBooking,
   transitionStatus,
   type BookingSummary,

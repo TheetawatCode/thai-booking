@@ -1,3 +1,4 @@
+import { openUntil } from "@/domain/time";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { parseBookingPolicy } from "@/server/booking/policy-schema";
 
@@ -122,5 +123,29 @@ export async function listResources(
     where: { tenantId, isActive: true },
     select: { id: true, name: true, kind: true, sortOrder: true },
     orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+  });
+}
+
+/** ข้อความ “เปิดถึง HH:MM” ของร้านจากเวลาทำการและวันหยุดของร้านในฐานข้อมูล (resourceId = null) */
+export async function getOpeningLabel(
+  prisma: PrismaClient,
+  tenant: { id: string; timezone?: string },
+  now: Date,
+) {
+  const [hours, timeOff] = await Promise.all([
+    prisma.workingHours.findMany({ where: { tenantId: tenant.id, resourceId: null } }),
+    prisma.timeOff.findMany({
+      where: {
+        tenantId: tenant.id,
+        resourceId: null,
+        startsAt: { lt: new Date(now.getTime() + 2 * 86_400_000) },
+        endsAt: { gt: new Date(now.getTime() - 2 * 86_400_000) },
+      },
+    }),
+  ]);
+  return openUntil({
+    shopHours: hours,
+    timeOff: timeOff.map((t) => ({ startsAt: t.startsAt, endsAt: t.endsAt })),
+    now,
   });
 }

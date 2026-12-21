@@ -2,10 +2,13 @@
 
 import { useId } from "react";
 
+import { NOTE_MAX_LENGTH, noteLength } from "@/domain/booking";
+
 export interface ContactValues {
   name: string;
   phone: string;
   email: string;
+  note: string;
 }
 export type ContactErrors = Partial<Record<keyof ContactValues, string>>;
 
@@ -59,7 +62,7 @@ export function ContactForm({
     "aria-invalid": errors[key] ? (true as const) : undefined,
     "aria-describedby": errors[key] ? `${id}-${key}-error` : undefined,
     value: values[key],
-    onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
       onChange({ ...values, [key]: e.target.value }),
   });
   return (
@@ -102,9 +105,57 @@ export function ContactForm({
           className={INPUT}
         />
       </Field>
+      <Field
+        label="หมายเหตุ (ไม่บังคับ)"
+        hint="ไม่ต้องระบุข้อมูลสุขภาพหรือข้อมูลส่วนตัวที่อ่อนไหว"
+        htmlFor={`${id}-note`}
+        errorId={`${id}-note-error`}
+        error={errors.note}
+      >
+        <textarea {...field("note")} rows={3} className={INPUT} />
+        <p
+          data-testid="note-counter"
+          className={`text-sm ${noteLength(values.note) > NOTE_MAX_LENGTH ? "text-danger" : "text-ink-muted"}`}
+        >
+          {noteLength(values.note)}/{NOTE_MAX_LENGTH} ตัวอักษร
+        </p>
+      </Field>
+      <PdpaNotice />
       <p className="text-ink-muted text-sm">
         เว็บไซต์นี้เป็นงานสาธิต โปรดใช้ชื่อและเบอร์สมมติ เช่น 08X-555-XXXX ห้ามกรอกข้อมูลจริง
       </p>
     </div>
+  );
+}
+
+/** ข้อความแจ้งความเป็นส่วนตัว (PDPA) ใต้ฟอร์ม: เป็น notice ไม่ใช่ checkbox ขอความยินยอม (docs/DECISIONS.md 2569-12-15) */
+function PdpaNotice() {
+  return (
+    <section
+      aria-labelledby="pdpa-title"
+      data-testid="pdpa-notice"
+      className="border-hairline bg-surface rounded-card space-y-2 border p-4 text-base"
+    >
+      <h3 id="pdpa-title" className="font-semibold">
+        ข้อมูลส่วนบุคคลของคุณ
+      </h3>
+      <ul className="list-disc space-y-1 pl-5">
+        <li>ข้อมูลที่เก็บ: ชื่อ เบอร์โทรศัพท์ อีเมล (ถ้ากรอก) และหมายเหตุ (ถ้ากรอก)</li>
+        <li>ใช้เพื่อ: จัดการนัดนี้และส่งการแจ้งเตือนนัดให้คุณเท่านั้น ไม่นำไปใช้อย่างอื่น</li>
+        <li>เก็บไว้นาน: เว็บไซต์สาธิตล้างข้อมูลเป็นรอบทุกวัน</li>
+        <li>ติดต่อขอดู แก้ไข หรือลบข้อมูล: เปิด issue ที่ github.com/TheetawatCode/thai-booking</li>
+        <li>นี่คือเว็บไซต์สาธิต โปรดใช้ข้อมูลสมมติ ห้ามกรอกข้อมูลจริง</li>
+      </ul>
+      <p>
+        <a
+          href="/privacy"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-ink min-h-hit-min inline-flex items-center underline"
+        >
+          นโยบายความเป็นส่วนตัว (เปิดในแท็บใหม่)
+        </a>
+      </p>
+    </section>
   );
 }

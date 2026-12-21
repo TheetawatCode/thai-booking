@@ -13,6 +13,7 @@ export interface SummaryData {
   slots: number;
   contactName?: string;
   contactPhone?: string;
+  contactNote?: string;
   /** เวลาที่เลือกไว้ถูกจองไปแล้ว: แสดง "เลือกเวลาใหม่" แทนเวลาเดิม */
   timeTaken?: boolean;
 }
@@ -55,6 +56,7 @@ export function BookingSummaryCard({ data }: { data: SummaryData }) {
   }
   if (data.contactName) rows.push(["ผู้จอง", data.contactName]);
   if (data.contactPhone) rows.push(["เบอร์โทรศัพท์", data.contactPhone]);
+  if (data.contactNote) rows.push(["หมายเหตุ", data.contactNote]);
   if (rows.length === 0) return null;
 
   return (

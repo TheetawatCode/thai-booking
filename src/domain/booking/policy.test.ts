@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { canCancel, canReschedule, type BookingPolicy, type PolicyBooking } from "./policy";
+import {
+  STAFF_MAX_ADVANCE_DAYS,
+  canCancel,
+  canReschedule,
+  staffSlotPolicy,
+  type BookingPolicy,
+  type PolicyBooking,
+} from "./policy";
 
 const policy: BookingPolicy = {
   slotIntervalMin: 15,
@@ -98,5 +105,25 @@ describe("canReschedule", () => {
       ok: false,
       reason: "LIMIT_REACHED",
     });
+  });
+});
+
+describe("staffSlotPolicy", () => {
+  it("ผ่อนเฉพาะ lead time และระยะจองล่วงหน้า ส่วนที่เหลือของ policy คงเดิม", () => {
+    const relaxed = staffSlotPolicy(policy);
+    expect(relaxed.minLeadMin).toBe(0);
+    expect(relaxed.maxAdvanceDays).toBe(STAFF_MAX_ADVANCE_DAYS);
+    expect(relaxed).toEqual({
+      ...policy,
+      minLeadMin: 0,
+      maxAdvanceDays: STAFF_MAX_ADVANCE_DAYS,
+    });
+  });
+
+  it("ไม่แก้ policy เดิม และไม่ลดระยะจองล่วงหน้าของร้านที่ตั้งไว้ยาวกว่าอยู่แล้ว", () => {
+    const original = { ...policy };
+    staffSlotPolicy(policy);
+    expect(policy).toEqual(original);
+    expect(staffSlotPolicy({ ...policy, maxAdvanceDays: 999 }).maxAdvanceDays).toBe(999);
   });
 });

@@ -63,3 +63,20 @@ export function canReschedule(
   }
   return { ok: true };
 }
+
+/** ระยะจองล่วงหน้าสูงสุดที่ staff สร้าง/เลื่อนนัดได้ (วัน) */
+export const STAFF_MAX_ADVANCE_DAYS = 365;
+
+/**
+ * policy สำหรับคำนวณช่วงว่างตอน staff สร้างหรือเลื่อนนัด: ไม่ติด lead time (walk-in จองเดี๋ยวนั้นได้)
+ * และจองล่วงหน้าได้ไกลกว่าลูกค้า แต่ยังติดเวลาทำการ วันหยุด และนัดที่มีอยู่เหมือนเดิม
+ */
+export function staffSlotPolicy<P extends Pick<BookingPolicy, "minLeadMin" | "maxAdvanceDays">>(
+  policy: P,
+): P {
+  return {
+    ...policy,
+    minLeadMin: 0,
+    maxAdvanceDays: Math.max(policy.maxAdvanceDays, STAFF_MAX_ADVANCE_DAYS),
+  };
+}

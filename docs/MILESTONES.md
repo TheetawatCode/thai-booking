@@ -162,7 +162,7 @@
 | M3 | เสร็จ | [#7](https://github.com/TheetawatCode/thai-booking/pull/7) | ซาลอนเปลี่ยนเป็น LAWAN ATELIER |
 | M5a | เสร็จ | [#8](https://github.com/TheetawatCode/thai-booking/pull/8) | หน้าร้าน L1/C1/P1 + flow จอง + SLOT_TAKEN + หน้าสรุปแบบง่าย |
 | M5b | เสร็จ | [#9](https://github.com/TheetawatCode/thai-booking/pull/9) | หน้ายืนยัน/จัดการนัด (ดู เลื่อน ยกเลิก), .ics, ผูก LINE จำลอง, หมายเหตุ, PDPA + /privacy, rate limit, เปิดถึง HH:MM |
-| M6a | เสร็จ | PR_M6A | Auth.js + Membership, ปฏิทินรายวัน/สัปดาห์, รายละเอียดนัด, walk-in, กล่องข้อความจำลอง, งาน FAILED |
+| M6a | เสร็จ | [#10](https://github.com/TheetawatCode/thai-booking/pull/10) | Auth.js + Membership, ปฏิทินรายวัน/สัปดาห์, รายละเอียดนัด, walk-in, กล่องข้อความจำลอง, งาน FAILED |
 | M6b | ยังไม่เริ่ม | | ตั้งค่าร้าน (CRUD) |
 | M7 | ยังไม่เริ่ม | | |
 | M7b | ยังไม่เริ่ม | | LINE จริง (LIFF + webhook) |

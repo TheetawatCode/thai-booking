@@ -4,6 +4,7 @@ export {
   getBookingCalendar,
   getBookingSummary,
   getRescheduleAvailability,
+  getStaffRescheduleAvailability,
   linkLineMock,
   rescheduleBooking,
   transitionStatus,
@@ -19,6 +20,9 @@ export {
   type EarliestResult,
 } from "./day-slots";
 export type { AvailabilityChoice, AvailabilitySlot, DayAvailability } from "./availability";
+export { loadServiceContext } from "./service";
+export { pickOptions } from "./options";
+export { listDays } from "./availability";
 export { EXCLUSION_VIOLATION, isExclusionViolation } from "./errors";
 export { bookingPolicySchema, parseBookingPolicy, type BookingPolicyInput } from "./policy-schema";
 export { deriveManageToken, hashManageToken, verifyManageToken } from "./token";

@@ -22,8 +22,23 @@ export interface CreatedBooking {
 }
 
 /** สร้างนัดตรงๆ ในฐานข้อมูล: `days:N` ล่วงหน้า N วัน หรือ `minutes:M` ล่วงหน้า M นาที (เคสเลย cutoff) */
-export function createBookingInDb(slug: string, when: `days:${number}` | `minutes:${number}`) {
-  return JSON.parse(run(["create", slug, when])) as CreatedBooking;
+export function createBookingInDb(
+  slug: string,
+  when: `days:${number}` | `minutes:${number}`,
+  status: "CONFIRMED" | "PENDING" = "CONFIRMED",
+) {
+  const args = status === "PENDING" ? ["create", slug, when, "pending"] : ["create", slug, when];
+  return JSON.parse(run(args)) as CreatedBooking;
+}
+
+/** ส่งงานแจ้งเตือนที่ถึงเวลาด้วย sender แบบ mock (ข้อความขึ้นในกล่องข้อความหลังบ้าน) */
+export function dispatchMockJobs(): void {
+  run(["dispatch"]);
+}
+
+/** เพิ่มงานอีเมลที่ FAILED ให้นัด เพื่อดูหน้างานล้มเหลวของหลังบ้าน */
+export function failEmailJob(token: string, error = "RESEND_HTTP_500"): void {
+  run(["fail", token, error]);
 }
 
 export interface Inspected {

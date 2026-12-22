@@ -38,6 +38,8 @@ export const serverEnvSchema = z
     DATABASE_URL: z.string({ error: "ยังไม่ได้ตั้งค่า DATABASE_URL ดูตัวอย่างใน .env.example" }),
     MANAGE_TOKEN_SECRET: secret("MANAGE_TOKEN_SECRET"),
     CRON_SECRET: secret("CRON_SECRET"),
+    /** เซ็นเซสชันหลังบ้าน (Auth.js) ถ้าเปลี่ยนค่า ทุกคนต้องเข้าสู่ระบบใหม่ */
+    AUTH_SECRET: secret("AUTH_SECRET"),
     /** ใช้สร้างลิงก์จัดการนัดในข้อความ */
     APP_BASE_URL: z
       .url({ error: "APP_BASE_URL ต้องเป็น URL เต็ม เช่น https://thai-booking.example.com" })

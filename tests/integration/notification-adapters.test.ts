@@ -17,6 +17,7 @@ const SECRET = "x".repeat(32);
 const BASE_ENV = {
   DATABASE_URL: "postgresql://localhost/db",
   MANAGE_TOKEN_SECRET: SECRET,
+  AUTH_SECRET: SECRET,
   CRON_SECRET: SECRET,
 };
 
@@ -69,6 +70,13 @@ describe("parseServerEnv", () => {
     expect(() =>
       parseServerEnv({ ...BASE_ENV, MANAGE_TOKEN_SECRET: "ก".repeat(11) }),
     ).not.toThrow();
+  });
+
+  it("ไม่มี AUTH_SECRET หรือสั้นกว่า 32 ไบต์ แอปเริ่มไม่ได้ (ใช้เซ็นเซสชันหลังบ้าน)", () => {
+    expect(() => parseServerEnv({ ...BASE_ENV, AUTH_SECRET: undefined })).toThrow(/AUTH_SECRET/);
+    expect(() => parseServerEnv({ ...BASE_ENV, AUTH_SECRET: "x".repeat(31) })).toThrow(
+      /AUTH_SECRET/,
+    );
   });
 
   it("โหมด live ต้องมีกุญแจของผู้ให้บริการ", () => {

@@ -8,7 +8,7 @@
 
 ```
 งานออกแบบ (ทำคู่ขนาน): D1 Design System → D2 แคนวาสรอบ 1 → D3 รูปภาพรอบ 1
-โค้ด:  M0 → M1a → M1b → M2 → M4 → M3 → M5a → M5b → M6 → M7 (จบรอบ 1 · Demo ออนไลน์) → M7b (LINE จริง) → M8 → M9
+โค้ด:  M0 → M1a → M1b → M2 → M4 → M3 → M5a → M5b → M6a → M6b → M7 (จบรอบ 1 · Demo ออนไลน์) → M7b (LINE จริง) → M8 → M9
                                ▲ M4 ทำก่อน M3 (M3 รอ token จาก D1)  ▲ ต้องมี D2 ก่อนเริ่ม M5a
 ```
 
@@ -54,7 +54,7 @@
 - [ ] E2E smoke: เปิดหน้าแรกของทั้ง 3 ร้านได้ เห็น DemoBanner และ axe ไม่พบ violation ระดับ serious
 
 ## M4 · ระบบแจ้งเตือน (Opus · 4–6 ชม.)
-**ทำ:** ตาราง `NotificationJob` ที่สร้างใน transaction เดียวกับนัด, เทมเพลตไทย (อีเมล HTML + LINE Flex/ข้อความ), adapter `mock`/`resend`/`line`, allowlist, `POST /api/jobs/dispatch` (Bearer secret + `SKIP LOCKED` + retry), การยกเลิกงานเดิมและสร้างใหม่เมื่อเลื่อนนัด, workflow `notify.yml` (GitHub Actions ทุก 15 นาที) และฟังก์ชันอ่านข้อความในโหมด mock (`listMockMessages`) ส่วนหน้ากล่องข้อความจำลองย้ายไปทำใน M6
+**ทำ:** ตาราง `NotificationJob` ที่สร้างใน transaction เดียวกับนัด, เทมเพลตไทย (อีเมล HTML + LINE Flex/ข้อความ), adapter `mock`/`resend`/`line`, allowlist, `POST /api/jobs/dispatch` (Bearer secret + `SKIP LOCKED` + retry), การยกเลิกงานเดิมและสร้างใหม่เมื่อเลื่อนนัด, workflow `notify.yml` (GitHub Actions ทุก 15 นาที) และฟังก์ชันอ่านข้อความในโหมด mock (`listMockMessages`) ส่วนหน้ากล่องข้อความจำลองย้ายไปทำใน M6a
 **ต้องมีก่อน:** M2 (ทำก่อน M3 ได้ ดู `docs/DECISIONS.md` 2569-12-15)
 **เกณฑ์ผ่าน**
 - [x] Integration ด้วยนาฬิกาจำลอง: จองแล้วได้งานครบตาม Spec §9.1 โดย `sendAt` ถูกต้องตามเวลาไทย
@@ -88,14 +88,23 @@
 - [x] หน้ายืนยันมีปุ่ม "เพิ่มลงปฏิทิน" (.ics) และปุ่มผูก LINE แบบจำลอง
 - [x] axe ไม่พบ violation ระดับ serious/critical ในหน้าใหม่ทุกหน้า
 
-## M6 · หลังบ้าน (Sonnet · 6–8 ชม.)
-**ทำ:** Auth.js + Membership/role, หน้า login พร้อมปุ่ม Demo, ปฏิทินรายวัน/รายสัปดาห์, รายละเอียดและ action ของนัด, สร้างนัดแทนลูกค้า, CRUD บริการ/ตัวเลือก/resource/เวลาทำการ/วันหยุด/policy (Spec §11), หน้ากล่องข้อความจำลองแบบอ่านอย่างเดียว (ใช้ `listMockMessages` จาก M4) และหน้างานแจ้งเตือนที่ `FAILED` ของร้าน
+## M6a · หลังบ้าน แกนหลัก (Sonnet · 4–5 ชม.)
+**ทำ:** Auth.js (Credentials) + Membership/role, หน้า login พร้อมปุ่ม Demo และตัวสลับร้าน, ปฏิทินรายวัน/รายสัปดาห์ (มือถือเป็นรายการ), รายละเอียดนัดพร้อม action ตามเครื่องสถานะ + เลื่อนนัด + BookingEvent, สร้างนัดแทนลูกค้า (walk-in), กล่องข้อความจำลอง (`listMockMessages`) และงานแจ้งเตือนที่ `FAILED` ของร้าน
 **เกณฑ์ผ่าน**
-- [ ] Integration: STAFF แก้การตั้งค่าร้านไม่ได้ และผู้ใช้ของร้าน A ใช้ action กับร้าน B ไม่ได้ ทั้งผ่าน UI และเรียก action ตรงๆ
-- [ ] E2E: ลูกค้าจองแล้วนัดขึ้นในปฏิทินหลังบ้าน OWNER ยืนยันได้ และลูกค้าได้งานแจ้งเตือน "ยืนยันแล้ว"
+- [x] Integration: STAFF และ OWNER ทำ action ได้ตามสิทธิ์ และผู้ใช้ของร้าน A ใช้ action กับร้าน B ไม่ได้ ทั้งผ่าน UI และเรียก action ตรงๆ
+- [x] Integration: เลื่อนนัดจากหลังบ้านไปทับนัดอื่นได้ `SLOT_TAKEN`
+- [x] E2E: ลูกค้าจองแล้วนัดขึ้นในปฏิทินหลังบ้าน OWNER ยืนยันนัด PENDING ได้ และลูกค้าได้งานแจ้งเตือน "ยืนยันแล้ว" (CONFIRMED)
+- [x] E2E: STAFF สร้างนัด walk-in ได้
+- [x] ปฏิทินบนมือถือใช้งานได้ (แสดงแบบรายการ)
+- [x] หลังบ้านแสดงงานแจ้งเตือนที่ `FAILED` ของร้าน (ช่องทาง เทมเพลต attempts `lastError`) และ Integration: ผู้ใช้ร้าน A ไม่เห็นงาน FAILED/ข้อความของร้าน B
+- [x] axe ไม่พบ violation ระดับ serious/critical ในหน้าใหม่ทุกหน้า
+
+## M6b · หลังบ้าน ตั้งค่าร้าน (Sonnet · 3–4 ชม.)
+**ทำ:** CRUD บริการ/ตัวเลือก/resource/เวลาทำการ/วันหยุด/policy (Spec §11) ใช้สิทธิ์ `settings.manage` (OWNER เท่านั้น)
+**เกณฑ์ผ่าน**
+- [ ] Integration: STAFF แก้การตั้งค่าร้านไม่ได้ และผู้ใช้ของร้าน A แก้การตั้งค่าร้าน B ไม่ได้ ทั้งผ่าน UI และเรียก action ตรงๆ
 - [ ] E2E: เพิ่มวันหยุดแล้วเวลาว่างฝั่งลูกค้าในวันนั้นหายไป
-- [ ] ปฏิทินบนมือถือใช้งานได้ (แสดงแบบรายการ)
-- [ ] หลังบ้านแสดงงานแจ้งเตือนที่ `FAILED` ของร้าน (ช่องทาง เทมเพลต นัด attempts `lastError`) และ Integration: ผู้ใช้ร้าน A ไม่เห็นงาน FAILED ของร้าน B
+- [ ] axe ไม่พบ violation ระดับ serious/critical ในหน้าใหม่ทุกหน้า
 
 ## M7 · Polish และเปิด Demo รอบ 1 (Sonnet · 4–6 ชม.)
 **ต้องมีก่อน:** รูปภาพ D3
@@ -153,7 +162,8 @@
 | M3 | เสร็จ | [#7](https://github.com/TheetawatCode/thai-booking/pull/7) | ซาลอนเปลี่ยนเป็น LAWAN ATELIER |
 | M5a | เสร็จ | [#8](https://github.com/TheetawatCode/thai-booking/pull/8) | หน้าร้าน L1/C1/P1 + flow จอง + SLOT_TAKEN + หน้าสรุปแบบง่าย |
 | M5b | เสร็จ | [#9](https://github.com/TheetawatCode/thai-booking/pull/9) | หน้ายืนยัน/จัดการนัด (ดู เลื่อน ยกเลิก), .ics, ผูก LINE จำลอง, หมายเหตุ, PDPA + /privacy, rate limit, เปิดถึง HH:MM |
-| M6 | ยังไม่เริ่ม | | |
+| M6a | เสร็จ | [#10](https://github.com/TheetawatCode/thai-booking/pull/10) | Auth.js + Membership, ปฏิทินรายวัน/สัปดาห์, รายละเอียดนัด, walk-in, กล่องข้อความจำลอง, งาน FAILED |
+| M6b | ยังไม่เริ่ม | | ตั้งค่าร้าน (CRUD) |
 | M7 | ยังไม่เริ่ม | | |
 | M7b | ยังไม่เริ่ม | | LINE จริง (LIFF + webhook) |
 | M8 | ยังไม่เริ่ม | | |

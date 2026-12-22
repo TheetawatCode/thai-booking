@@ -12,6 +12,7 @@ import {
   normalizeNote,
   orderAnyCandidates,
   policyReasonMessage,
+  staffSlotPolicy,
   type PolicyReason,
   type PolicyResult,
   transition,
@@ -162,7 +163,9 @@ export async function createBooking(
   if (!tenant) return NOT_FOUND;
   const loaded = await loadServiceContext(prisma, tenant, input.serviceId, true);
   if (!loaded) return NOT_FOUND;
-  const { ctx } = loaded;
+  // staff สร้างนัดได้ทันที (walk-in) และจองไกลกว่าลูกค้า แต่ยังติดเวลาทำการ วันหยุด และนัดที่มีอยู่
+  const ctx: ServiceContext =
+    actor === "STAFF" ? { ...loaded.ctx, policy: staffSlotPolicy(loaded.ctx.policy) } : loaded.ctx;
 
   if (input.resourceId === "ANY") {
     if (!ctx.policy.allowAnyResource) return { ok: false, code: "ANY_NOT_ALLOWED" };
@@ -213,7 +216,9 @@ export async function createBooking(
       priceDeltaSatang: o.priceDeltaSatang,
     })),
   };
-  const status: BookingStatus = ctx.policy.autoConfirm ? "CONFIRMED" : "PENDING";
+  // นัดที่ staff สร้างเองยืนยันทันที ไม่ต้องรอ staff ยืนยันอีกรอบ
+  const status: BookingStatus =
+    actor === "STAFF" || ctx.policy.autoConfirm ? "CONFIRMED" : "PENDING";
   const blockedUntil = new Date(check.end.getTime() + ctx.service.bufferAfterMin * MIN);
 
   for (const resourceId of candidates) {
@@ -391,6 +396,7 @@ export async function rescheduleBooking(
   const snapshot = booking.options as unknown as Partial<OptionsSnapshot>;
   const ctx: ServiceContext = {
     ...loaded.ctx,
+    ...(actor === "STAFF" ? { policy: staffSlotPolicy(loaded.ctx.policy) } : {}),
     resources: [{ id: booking.resourceId, sortOrder: 0 }],
   };
   const req: SlotRequest = {
@@ -670,15 +676,33 @@ export async function getRescheduleAvailability(
 ): Promise<RescheduleAvailabilityResult> {
   const found = await findBooking(deps, { by: "token", ...input });
   if (!found.ok) return found;
-  const { booking } = found;
+  return rescheduleAvailabilityOf(deps, found.booking, found.actor);
+}
+
+/** ตัวเลือกเวลาเลื่อนนัดของ staff: engine เดียวกับลูกค้า แต่ข้าม cutoff และ lead time (ไม่ข้ามเครื่องสถานะ) */
+export async function getStaffRescheduleAvailability(
+  deps: BookingDeps,
+  ref: StaffBookingRef,
+): Promise<RescheduleAvailabilityResult> {
+  const found = await findBooking(deps, ref);
+  if (!found.ok) return { ok: false, code: "NOT_FOUND" };
+  return rescheduleAvailabilityOf(deps, found.booking, found.actor);
+}
+
+async function rescheduleAvailabilityOf(
+  deps: BookingDeps,
+  booking: Prisma.BookingGetPayload<{ include: { tenant: true } }>,
+  actor: Actor,
+): Promise<RescheduleAvailabilityResult> {
   const now = deps.clock.now();
   const loaded = await loadServiceContext(deps.prisma, booking.tenant, booking.serviceId, false);
   if (!loaded) return NOT_FOUND;
-  const check = canReschedule(booking, loaded.ctx.policy, now);
+  const check = canReschedule(booking, loaded.ctx.policy, now, { actor });
   if (!check.ok) return { ok: false, code: check.reason };
   const snapshot = booking.options as unknown as Partial<OptionsSnapshot>;
   const ctx: ServiceContext = {
     ...loaded.ctx,
+    ...(actor === "STAFF" ? { policy: staffSlotPolicy(loaded.ctx.policy) } : {}),
     resources: [{ id: booking.resourceId, sortOrder: 0 }],
   };
   const today = bangkokDateKey(now, ctx.timezone);

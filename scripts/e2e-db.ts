@@ -5,6 +5,9 @@
  *  cleanup                      ล้างทุกอย่างที่ E2E สร้างไว้ (นัดของลูกค้า “คุณทดสอบ…” + งานแจ้งเตือน/ข้อความ/ประวัติของนัดนั้น)
  *  create <slug> days:<N>       สร้างนัดที่ N วันข้างหน้า (ช่วงบ่ายของวันนั้น)  → JSON { token, bookingId }
  *  create <slug> minutes:<M>    สร้างนัดที่อีก M นาทีข้างหน้า (ใช้ทำเคส “เลย cutoff” ที่ผ่านหน้าจองปกติไม่ได้เพราะ minLead)
+ *  create <slug> <when> pending สร้างนัดสถานะ PENDING (ร้านที่ต้องรอ staff ยืนยัน) แทน CONFIRMED
+ *  dispatch                     ส่งงานแจ้งเตือนที่ถึงเวลาด้วย sender แบบ mock (ให้ข้อความขึ้นในกล่องข้อความหลังบ้าน)
+ *  fail <token> [error]         เพิ่มงานอีเมลที่ FAILED ให้นัดนั้น (ดูหน้างานแจ้งเตือนที่ล้มเหลว)
  *  inspect <token>              สถานะนัดและงานแจ้งเตือน → JSON
  *
  * ทุกนัดที่สร้างใช้ชื่อ “คุณทดสอบ …” เพื่อให้ cleanup หาเจอ และไม่แตะข้อมูล seed
@@ -17,6 +20,7 @@ import { isExclusionViolation } from "../src/server/booking/errors";
 import { findOrCreateCustomer, insertBooking } from "../src/server/booking/repository";
 import { deriveManageToken, hashManageToken } from "../src/server/booking/token";
 import { createPrismaClient } from "../src/server/db";
+import { createMockSender, dispatchDueJobs } from "../src/server/notification";
 
 /** ชื่อลูกค้าของนัดที่ E2E สร้างทุกนัดขึ้นต้นด้วยคำนี้ (ทั้งที่จองผ่านหน้าเว็บและผ่านสคริปต์นี้) */
 export const E2E_NAME_PREFIX = "คุณทดสอบ";
@@ -44,7 +48,7 @@ async function cleanup() {
   });
 }
 
-async function create(slug: string, when: string) {
+async function create(slug: string, when: string, pending: boolean) {
   const [kind, raw] = when.split(":");
   const amount = Number(raw);
   if (!Number.isFinite(amount) || (kind !== "days" && kind !== "minutes")) {
@@ -116,7 +120,7 @@ async function create(slug: string, when: string) {
             startsAt,
             endsAt,
             blockedUntil,
-            status: "CONFIRMED",
+            status: pending ? "PENDING" : "CONFIRMED",
             manageTokenHash: hashManageToken(token),
             createdVia: "CUSTOMER",
             now,
@@ -160,12 +164,49 @@ async function inspect(token: string) {
   );
 }
 
+async function dispatch() {
+  const mock = createMockSender(prisma);
+  const summary = await dispatchDueJobs({
+    prisma,
+    clock: { now: () => new Date() },
+    senders: { EMAIL: mock, LINE: mock },
+    baseUrl: "http://localhost:3100",
+  });
+  console.log(JSON.stringify(summary));
+}
+
+async function fail(token: string, error: string) {
+  const booking = await prisma.booking.findFirstOrThrow({
+    where: { manageTokenHash: hashManageToken(token) },
+  });
+  const job = await prisma.notificationJob.create({
+    data: {
+      tenantId: booking.tenantId,
+      bookingId: booking.id,
+      channel: "EMAIL",
+      template: "BOOKED",
+      sendAt: new Date(),
+      status: "FAILED",
+      attempts: 5,
+      lastError: error,
+      idempotencyKey: `e2e-fail:${booking.id}`,
+    },
+  });
+  console.log(JSON.stringify({ jobId: job.id }));
+}
+
 async function main() {
-  const [command, a, b] = process.argv.slice(2);
+  const [command, a, b, c] = process.argv.slice(2);
   if (command === "cleanup") await cleanup();
-  else if (command === "create" && a && b) await create(a, b);
+  else if (command === "create" && a && b) await create(a, b, c === "pending");
   else if (command === "inspect" && a) await inspect(a);
-  else throw new Error("คำสั่ง: cleanup | create <slug> days:<N>|minutes:<M> | inspect <token>");
+  else if (command === "dispatch") await dispatch();
+  else if (command === "fail" && a) await fail(a, b ?? "RESEND_HTTP_500");
+  else {
+    throw new Error(
+      "คำสั่ง: cleanup | create <slug> days:<N>|minutes:<M> [pending] | inspect <token> | dispatch | fail <token>",
+    );
+  }
 }
 
 main()
